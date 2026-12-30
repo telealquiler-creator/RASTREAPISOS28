@@ -107,6 +107,7 @@ export interface FilterState {
   onlyOwnerReplies?: boolean;
   ownerRepeatFilter: OwnerRepeatFilter;
   photoFilter?: PhotoFilter;
+  portals?: string[];
 }
 
 export interface SupportMessage {

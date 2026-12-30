@@ -10,6 +10,7 @@ import {
   formatListingPrice,
   formatRastreaReference,
   getListingOperationLabel,
+  getListingPortals,
   getListingSubTypeLabel,
   getOwnerDisplayName,
   getPriceTone,
@@ -376,3 +377,29 @@ test('togglePropertyTypeSelection auto-selects and deselects all 9 residential s
   assert.equal(addedLocal.length, 1 + RESIDENTIAL_PROPERTY_FILTER_OPTIONS.length + 1);
 });
 
+test('getListingPortals extracts canonical portal names from portal field and listingUrl fallback', () => {
+  assert.deepEqual(
+    getListingPortals({ portal: 'Idealista · Fotocasa' }),
+    ['Idealista', 'Fotocasa']
+  );
+  assert.deepEqual(
+    getListingPortals({
+      portal: 'Portal',
+      listingUrl: 'https://www.idealista.com/inmueble/123456/',
+    }),
+    ['Idealista']
+  );
+  assert.deepEqual(
+    getListingPortals({
+      listingUrl: 'https://www.habitaclia.com/alquiler-piso-valencia.htm',
+    }),
+    ['Habitaclia']
+  );
+  assert.deepEqual(
+    getListingPortals({
+      listingUrl: 'https://www.miportalcustom.es/anuncio/99',
+    }),
+    ['Miportalcustom']
+  );
+  assert.deepEqual(getListingPortals({ portal: 'Portal' }), []);
+});

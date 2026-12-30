@@ -125,6 +125,7 @@ function sanitizeFilters(raw: FilterState | undefined): FilterState {
     onlyOwnerReplies: Boolean(f.onlyOwnerReplies),
     ownerRepeatFilter,
     photoFilter,
+    portals: sanitizeStringList(f.portals, 50),
   };
 }
 
@@ -398,7 +399,13 @@ export async function loadUserAccountFromFirestore(
       ? sanitizeStringList(stateData.rejected, 1000)
       : localRejected;
     const mergedUnlocked = hasCloudUnlocked
-      ? sanitizeStringList(stateData.unlockedListings, 1000)
+      ? sanitizeStringList(
+          [
+            ...sanitizeStringList(stateData.unlockedListings, 1000),
+            ...localUnlocked,
+          ],
+          1000
+        )
       : localUnlocked;
     const mergedCredits = hasCloudCredits
       ? Math.max(

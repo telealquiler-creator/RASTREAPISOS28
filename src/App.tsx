@@ -101,6 +101,7 @@ import {
   calculateCategoryPriceStats,
   formatRastreaReference,
   getListingOperationLabel,
+  getListingPortals,
   getListingSubTypeLabel,
   isResidentialPropertySubType,
   isSaleListing,
@@ -2594,6 +2595,16 @@ export default function App() {
     [catalogListings]
   );
 
+  const availablePortals = useMemo(() => {
+    const portalSet = new Set<string>();
+    for (const item of catalogListings) {
+      for (const portal of getListingPortals(item)) {
+        portalSet.add(portal);
+      }
+    }
+    return Array.from(portalSet).sort((a, b) => a.localeCompare(b, 'es'));
+  }, [catalogListings]);
+
   const lists = accountData || EMPTY_LISTS;
 
   // Count how many distinct listings share each normalized 9-digit owner phone
@@ -2632,6 +2643,7 @@ export default function App() {
         ignoreOnlyWhatsApp?: boolean;
         ignoreOnlyOwnerReplies?: boolean;
         ignorePhotoFilter?: boolean;
+        ignorePortals?: boolean;
       }
     ): boolean => {
       const hasPhoneLookup = filters.phoneQuery.replace(/\D/g, '').length > 0;
@@ -2760,9 +2772,29 @@ export default function App() {
         if (filters.photoFilter === 'without' && !item.noPhoto) return false;
       }
 
+      if (
+        !options?.ignorePortals &&
+        canViewPremiumFeatures &&
+        filters.portals &&
+        filters.portals.length > 0
+      ) {
+        const itemPortals = getListingPortals(item);
+        if (!itemPortals.some((portal) => filters.portals!.includes(portal))) {
+          return false;
+        }
+      }
+
       return true;
     },
-    [lists, noAnswerIds, rejectedIds, ownerAdCounts, listingVerifications, localProofsByListing]
+    [
+      lists,
+      noAnswerIds,
+      rejectedIds,
+      ownerAdCounts,
+      listingVerifications,
+      localProofsByListing,
+      canViewPremiumFeatures,
+    ]
   );
 
   const appliedHasDirectLookup =
@@ -2967,6 +2999,30 @@ export default function App() {
     const photoWithItems = photoBase.filter((item) => !item.noPhoto);
     const photoWithoutItems = photoBase.filter((item) => Boolean(item.noPhoto));
 
+    const portalsBase = catalogListings.filter((item) =>
+      matchesFilterItem(item, draftFilters, {
+        ...draftSelectionOpts,
+        ignorePortals: true,
+      })
+    );
+    const portalCounts: Record<string, number> = {};
+    if (canViewPremiumFeatures) {
+      const buckets = new Map<string, PropertyListing[]>();
+      for (const item of portalsBase) {
+        for (const portal of getListingPortals(item)) {
+          const arr = buckets.get(portal);
+          if (arr) {
+            arr.push(item);
+          } else {
+            buckets.set(portal, [item]);
+          }
+        }
+      }
+      for (const [portal, group] of buckets.entries()) {
+        portalCounts[portal] = countItems(group);
+      }
+    }
+
     return {
       total: countItems(exactMatches),
       operations: countByKey(operationsBase, (item) =>
@@ -3003,6 +3059,7 @@ export default function App() {
       photoAll: countItems(photoBase),
       photoWith: countItems(photoWithItems),
       photoWithout: countItems(photoWithoutItems),
+      portals: portalCounts,
     };
   }, [
     catalogListings,
@@ -3018,6 +3075,7 @@ export default function App() {
     ownerAdCounts,
     listingVerifications,
     localProofsByListing,
+    canViewPremiumFeatures,
   ]);
 
   const currentReporterHash = useMemo(() => {
@@ -3896,10 +3954,29 @@ export default function App() {
     if (noAnswerUserKey) {
       saveUnlockedListingIds(noAnswerUserKey, nextUnlocked);
     }
-    updateAccountData((prev) => ({
-      ...prev,
-      unlockedListings: nextUnlocked,
-    }));
+    let nextSnapshot: UserAccountData | null = null;
+    updateAccountData(
+      (prev) => {
+        nextSnapshot = {
+          ...prev,
+          unlockedListings: nextUnlocked,
+        };
+        return nextSnapshot;
+      },
+      { skipCloudSync: true }
+    );
+    if (user && user.provider !== 'local' && accountData) {
+      if (listingsSyncTimerRef.current !== null) {
+        window.clearTimeout(listingsSyncTimerRef.current);
+        listingsSyncTimerRef.current = null;
+      }
+      pendingListingsSyncRef.current = null;
+      const snapshotToSave = nextSnapshot ?? {
+        ...accountData,
+        unlockedListings: nextUnlocked,
+      };
+      void syncListingsStateToFirestore(snapshotToSave).catch(() => {});
+    }
     showToast({
       message:
         '¡Contacto gratis de bienvenida desbloqueado! Ya puedes ver el teléfono real y el WhatsApp de este propietario.',
@@ -4286,6 +4363,12 @@ export default function App() {
       actionLabel: markContacted ? 'Ver lista' : undefined,
       actionView: markContacted ? 'contactados' : undefined,
     });
+  };
+
+  const handleSaveNote = (listingId: string, note: string): boolean => {
+    if (!ensureSignedIn()) return false;
+    handleSaveContact(listingId, note, false);
+    return true;
   };
 
   const handleConfirmPendingCategory = () => {
@@ -4855,7 +4938,11 @@ export default function App() {
         }}
         onOpenFullTour={() => openTourFor('filtros', true)}
         userEmail={user?.email ?? null}
-        lastNewItemsAt={effectiveIsAdmin ? syncConfig.lastNewItemsAt : null}
+        lastNewItemsAt={
+          effectiveIsAdmin
+            ? syncConfig.lastNewItemsAt || syncConfig.lastSyncedAt
+            : null
+        }
         premiumDaysRemaining={
           accountData &&
           !isFreemiumRestricted &&
@@ -5211,6 +5298,7 @@ export default function App() {
             unlockCredits={unlockCredits}
             creditsEnabled={creditsEnabled}
             prices={tourPrices}
+            listLayout={catalogDisplayMode}
             onBackToSearch={() => {
               setCurrentView('buscar');
               window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -5388,6 +5476,8 @@ export default function App() {
                   provinces={provinces}
                   cities={cities}
                   neighborhoods={neighborhoods}
+                  portals={availablePortals}
+                  showPortalFilter={canViewPremiumFeatures}
                   availableDates={availableDates}
                   favoritesCount={lists.favorites.length}
                   repeatedOwnersCount={repeatedOwnersCount}
@@ -5448,6 +5538,8 @@ export default function App() {
                     provinces={provinces}
                     cities={cities}
                     neighborhoods={neighborhoods}
+                    portals={availablePortals}
+                    showPortalFilter={canViewPremiumFeatures}
                     availableDates={availableDates}
                     favoritesCount={lists.favorites.length}
                     repeatedOwnersCount={repeatedOwnersCount}
@@ -5506,11 +5598,11 @@ export default function App() {
                   </span>
                 </div>
 
-                {/* View mode toggle (Lista / Lista 2 / Mapa) */}
+                {/* View mode toggle (Lista 1 / Lista 2 / Mapa) */}
                 <div
                   role="group"
                   data-tour="view-mode-toggle"
-                  aria-label="Cambiar entre vista de lista, lista 2 y mapa"
+                  aria-label="Cambiar entre vista de lista 1, lista 2 y mapa"
                   className="order-2 mx-auto mt-1.5 flex h-10 shrink-0 items-center rounded-lg border border-[#cfd6df] bg-white p-0.5 min-[520px]:order-4 min-[520px]:mx-0 min-[520px]:mt-0 md:h-9"
                 >
                   <button
@@ -5518,14 +5610,14 @@ export default function App() {
                     data-testid="view-mode-list"
                     aria-pressed={catalogDisplayMode === 'list'}
                     onClick={() => setCatalogDisplayMode('list')}
-                    className={`inline-flex h-full items-center gap-1 rounded-md px-2 text-[11px] font-bold transition-colors sm:px-2.5 ${
+                    className={`inline-flex h-full items-center gap-1 rounded-md px-2 text-[11px] font-bold whitespace-nowrap transition-colors sm:px-2.5 ${
                       catalogDisplayMode === 'list'
                         ? 'bg-[#0f2342] text-white'
                         : 'text-[#4f6278] hover:text-[#0f2342]'
                     }`}
                   >
                     <List className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                    <span>Lista</span>
+                    <span>Lista 1</span>
                   </button>
                   <button
                     type="button"
@@ -5567,7 +5659,10 @@ export default function App() {
                 </div>
 
                 {/* Sort select (stays on the same row on the right) */}
-                <div className="flex shrink-0 items-center justify-end gap-1.5 min-[520px]:order-5 md:gap-2">
+                <div
+                  data-tour="catalog-sort"
+                  className="flex shrink-0 items-center justify-end gap-1.5 min-[520px]:order-5 md:gap-2"
+                >
                   <label
                     htmlFor="sort-select"
                     className="hidden text-xs font-semibold text-[#5c6f84] md:inline"
@@ -5589,7 +5684,10 @@ export default function App() {
               </div>
 
               {/* Price color legend: dedicated single horizontal line directly below toolbar */}
-              <div className="flex w-full flex-col items-center justify-center gap-0.5 text-center leading-tight">
+              <div
+                data-tour="catalog-price-legend"
+                className="flex w-full flex-col items-center justify-center gap-0.5 text-center leading-tight"
+              >
                 <p className="flex flex-wrap items-center justify-center gap-x-2 gap-y-0.5 text-[10.5px] leading-snug sm:text-[11.5px] md:flex-nowrap md:whitespace-nowrap">
                   <span className="font-bold text-[#0f2342]">
                     Los precios están coloreados para ayudarte a elegir mejor
@@ -5604,19 +5702,28 @@ export default function App() {
                     Naranja: Por encima de la media
                   </span>
                 </p>
-                {effectiveIsAdmin && syncConfig.lastNewItemsAt && (
-                  <p className="text-[9.5px] font-medium text-[#0b7a4b] tabular-nums sm:text-[10.5px] md:hidden">
-                    ÚLTIMA ACTUALIZACIÓN:{' '}
-                    {new Date(syncConfig.lastNewItemsAt).toLocaleDateString(
-                      'es-ES'
-                    )}
+                {(effectiveIsAdmin && (syncConfig.lastNewItemsAt || syncConfig.lastSyncedAt)) && (
+                  <p
+                    data-testid="admin-last-updated-legend"
+                    className="text-[10.5px] font-bold text-[#0b7a4b] tabular-nums md:hidden"
+                  >
+                    Última actualización:{' '}
+                    {new Date(
+                      syncConfig.lastNewItemsAt || syncConfig.lastSyncedAt || ''
+                    ).toLocaleString('es-ES', {
+                      day: '2-digit',
+                      month: '2-digit',
+                      year: 'numeric',
+                      hour: '2-digit',
+                      minute: '2-digit',
+                    })}
                   </p>
                 )}
               </div>
 
               {/* Admin controls on their own clean centered row so the main 4-item toolbar never wraps */}
               {showAdminCsvControls && (
-                <div className="flex w-full shrink-0 items-center justify-center gap-2">
+                <div className="flex w-full shrink-0 flex-wrap items-center justify-center gap-2">
                   {syncConfig.mode === 'url' && syncConfig.sourceUrl && (
                     <button
                       type="button"
@@ -5652,6 +5759,24 @@ export default function App() {
                     <Link2 className="h-3.5 w-3.5 text-[#ff4d36]" />
                     <span>Origen CSV</span>
                   </button>
+
+                  {(syncConfig.lastNewItemsAt || syncConfig.lastSyncedAt) && (
+                    <span
+                      data-testid="admin-last-updated-badge"
+                      className="inline-flex h-9 items-center rounded-lg border border-[#bbf7d0] bg-[#ecfdf5] px-3 text-xs font-bold text-[#0b7a4b] tabular-nums md:h-10"
+                    >
+                      Última actualización:{' '}
+                      {new Date(
+                        syncConfig.lastNewItemsAt || syncConfig.lastSyncedAt || ''
+                      ).toLocaleString('es-ES', {
+                        day: '2-digit',
+                        month: '2-digit',
+                        year: 'numeric',
+                        hour: '2-digit',
+                        minute: '2-digit',
+                      })}
+                    </span>
+                  )}
                 </div>
               )}
 
@@ -5833,12 +5958,13 @@ export default function App() {
                 <div className={catalogDisplayMode === 'list2' ? 'space-y-2' : 'space-y-3'}>
                   {catalogDisplayMode === 'list2' && (
                     <div
+                      data-tour="catalog-list2-header"
                       aria-hidden="true"
                       className="hidden rounded-lg border border-[#d8e0ea] bg-[#0f2342] px-3.5 py-2 text-[10px] font-extrabold tracking-wide text-white uppercase lg:grid lg:grid-cols-[118px_138px_minmax(0,1fr)_126px_152px] lg:gap-2.5"
                     >
                       <span>Fecha / Foto</span>
                       <span>Contacto</span>
-                      <span>Inmueble, zona y acciones</span>
+                      <span>Inmueble y zona</span>
                       <span>Precio / Msjs</span>
                       <span>Estado</span>
                     </div>
@@ -5856,6 +5982,7 @@ export default function App() {
                       isRejected={rejectedIds.includes(listing.id)}
                       isRented={lists.rented.includes(listing.id)}
                       note={lists.notes[listing.id]}
+                      onSaveNote={handleSaveNote}
                       onToggleFavorite={handleToggleFavorite}
                       onToggleCategory={handleToggleCategory}
                       onToggleNoAnswer={handleToggleNoAnswer}
@@ -5884,6 +6011,10 @@ export default function App() {
                       isCaptadorMode={accountData?.profile.role === 'captador'}
                       requiresUpgrade={
                         isFreemiumRestricted &&
+                        !unlockedListingIds.includes(listing.id)
+                      }
+                      hidePortalInfo={
+                        !canViewPremiumFeatures &&
                         !unlockedListingIds.includes(listing.id)
                       }
                       showRentalGuides={Boolean(
@@ -6294,6 +6425,10 @@ export default function App() {
                 isFreemiumRestricted &&
                 !unlockedListingIds.includes(mapModalListing.id)
               }
+              hidePortalInfo={
+                !canViewPremiumFeatures &&
+                !unlockedListingIds.includes(mapModalListing.id)
+              }
               showRentalGuides={Boolean(
                 accountData &&
                   (effectiveIsAdmin ||
@@ -6454,6 +6589,7 @@ export default function App() {
         unlockCredits={unlockCredits}
         creditsEnabled={creditsEnabled}
         prices={tourPrices}
+        listLayout={catalogDisplayMode}
         filterSignals={
           {
             operation: draftOperations.join('|'),
@@ -6478,6 +6614,7 @@ export default function App() {
         }
         onClose={handleTourClose}
         onNavigate={handleTourNavigate}
+        onSetCatalogDisplayMode={setCatalogDisplayMode}
         onSetMobileFiltersOpen={setMobileFiltersOpen}
         onEnsureDesktopFiltersOpen={handleTourEnsureDesktopFiltersOpen}
         onSetCartOpen={setCartDrawerOpen}

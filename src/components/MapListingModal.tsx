@@ -397,7 +397,7 @@ export function MapListingModal({
                 alt={`Ilustración orientativa de ${listing.type.toLowerCase()} en ${listing.neighborhood || listing.city}`}
                 className={`h-full w-full object-cover ${sketchFlipped ? '-scale-x-100' : ''}`}
               />
-              {safeUrl ? (
+              {safeUrl && !requiresUpgrade ? (
                 <a
                   href={safeUrl}
                   target="_blank"
@@ -520,7 +520,7 @@ export function MapListingModal({
 
           {/* Row 4: Primary Contact Actions */}
           <div className="grid grid-cols-2 gap-2">
-            {safeUrl ? (
+            {safeUrl && !requiresUpgrade ? (
               <a
                 href={safeUrl}
                 target="_blank"

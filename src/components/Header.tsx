@@ -347,7 +347,7 @@ export function Header({
   return (
     <div className="sticky top-0 z-30 print:hidden">
       <header className="border-b border-[#e2e8f0] bg-white">
-        <div className="mx-auto flex h-14 max-w-6xl items-center justify-between gap-2 px-2.5 sm:gap-4 sm:px-5 lg:gap-6">
+        <div className="mx-auto flex min-h-14 max-w-6xl items-center justify-between gap-2 px-2.5 py-1 sm:gap-4 sm:px-5 lg:gap-6">
           {/* Left group: Brand logo + Buscar */}
           <div className="flex shrink-0 items-center gap-3 sm:gap-5">
             <button
@@ -509,48 +509,24 @@ export function Header({
                   )}
                 </div>
               )}
-              {!isVerifierRole && !isCaptadorRole && isAgendaRole && (
-                <button
-                  type="button"
-                  data-tour="visits-nav"
-                  onClick={() => handleSelect('visitas')}
-                  className={`inline-flex items-center gap-1 whitespace-nowrap text-sm font-semibold transition-colors ${
-                    currentView === 'visitas'
-                      ? 'text-[#ff4d36]'
-                      : 'text-[#4f6278] hover:text-[#0f2342]'
-                  }`}
-                >
-                  <span>Mi agenda</span>
-                  {visitsCount > 0 && (
-                    <span className="inline-flex h-4 min-w-[16px] items-center justify-center rounded-full bg-[#0b7a4b] px-1 text-[10px] font-bold text-white tabular-nums">
-                      {visitsCount}
-                    </span>
-                  )}
-                </button>
-              )}
-              {!isPartnerRestrictedRole && canAccessVerifier && (
-                <button
-                  type="button"
-                  data-tour="verifier-nav"
-                  onClick={() => handleSelect('verificador')}
-                  className={`whitespace-nowrap text-sm font-semibold transition-colors ${
-                    currentView === 'verificador'
-                      ? 'text-[#0b7a4b]'
-                      : 'text-[#4f6278] hover:text-[#0f2342]'
-                  }`}
-                >
-                  Verificador
-                </button>
-              )}
             </nav>
           </div>
 
-          {/* Center: Last update timestamp + Premium days countdown */}
+          {/* Center: Last update timestamp (admin) + Premium days countdown */}
           <div className="hidden min-w-0 flex-1 items-center justify-center gap-2 overflow-hidden px-2 lg:flex xl:gap-4">
             {lastNewItemsAt && (
-              <p className="hidden truncate rounded bg-[#f4f6f9] px-2.5 py-1 text-center text-xs font-medium text-[#0b7a4b] tabular-nums xl:block">
+              <p
+                data-testid="header-last-updated"
+                className="truncate whitespace-nowrap rounded-md border border-[#bbf7d0] bg-[#ecfdf5] px-2.5 py-1 text-center text-[11px] font-bold text-[#0b7a4b] tabular-nums"
+              >
                 ÚLTIMA ACTUALIZACIÓN:{' '}
-                {new Date(lastNewItemsAt).toLocaleDateString('es-ES')}
+                {new Date(lastNewItemsAt).toLocaleString('es-ES', {
+                  day: '2-digit',
+                  month: '2-digit',
+                  year: 'numeric',
+                  hour: '2-digit',
+                  minute: '2-digit',
+                })}
               </p>
             )}
             {livePremiumLabel && (
@@ -880,14 +856,14 @@ export function Header({
 
       {/* Clean navy title band — includes full tour button & persistent admin "Ver como" switcher on all views */}
       <div className="bg-[#06143d] text-white">
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-x-4 gap-y-1.5 px-3 py-1.5 sm:px-5">
+        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-center gap-x-5 gap-y-1.5 px-3 py-2 text-center sm:px-5">
           <p
             key={currentView === 'buscar' ? `buscar-${bannerPhraseIdx}` : currentView}
             data-testid="header-banner-title"
             className={
               currentView === 'buscar'
-                ? 'text-left font-display text-[17px] leading-tight font-extrabold tracking-tight text-white transition-opacity duration-300 sm:text-[19px] md:text-[21px] lg:text-[23px]'
-                : 'text-left text-xs font-semibold sm:text-[13px]'
+                ? 'text-center font-display text-[15px] leading-tight font-extrabold tracking-tight text-white transition-opacity duration-300 sm:text-[18px] md:text-[20px] lg:text-[22px]'
+                : 'text-center text-xs font-semibold sm:text-[13px]'
             }
           >
             {currentView === 'buscar'
@@ -902,7 +878,7 @@ export function Header({
               ? crmLabel
               : VIEW_TITLES[currentView]}
           </p>
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center justify-center gap-2">
             <button
               type="button"
               data-testid="mobile-faq-btn"
@@ -958,9 +934,26 @@ export function Header({
         </div>
       </div>
 
-      {/* Show orange enjoyment countdown on narrow/preview widths too */}
+      {/* Show admin last update date or orange enjoyment countdown on narrow/preview widths */}
+      {lastNewItemsAt && (
+        <div className="border-b border-[#bbf7d0] bg-[#ecfdf5] px-3 py-1 text-center lg:hidden">
+          <p
+            data-testid="header-last-updated-compact"
+            className="text-[11px] font-bold tracking-tight text-[#0b7a4b] tabular-nums"
+          >
+            ÚLTIMA ACTUALIZACIÓN:{' '}
+            {new Date(lastNewItemsAt).toLocaleString('es-ES', {
+              day: '2-digit',
+              month: '2-digit',
+              year: 'numeric',
+              hour: '2-digit',
+              minute: '2-digit',
+            })}
+          </p>
+        </div>
+      )}
       {livePremiumLabel && (
-        <div className="border-b border-[#fed7aa] bg-[#fff7ed] px-3 py-1 text-center md:hidden">
+        <div className="border-b border-[#fed7aa] bg-[#fff7ed] px-3 py-1 text-center lg:hidden">
           <p className="text-xs font-extrabold tracking-tight text-[#e87a1a] tabular-nums">
             {livePremiumLabel}
           </p>

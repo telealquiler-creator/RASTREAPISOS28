@@ -13,6 +13,7 @@ export type TourRoleContext =
 
 export type TourId =
   | 'filtros'
+  | 'listados'
   | 'anuncio'
   | 'agenda'
   | 'tienda'
@@ -103,10 +104,12 @@ export interface GuidedTourStep {
   bullets: string[];
   targetSelector?: string;
   ensureView?: AppView;
+  ensureDisplayMode?: 'list' | 'list2' | 'map';
   openMobileFilters?: boolean;
   ensureDesktopFiltersOpen?: boolean;
   ensureCartOpen?: boolean;
   autoExpandOffers?: boolean;
+  autoExpandGuides?: boolean;
   scrollAlign?: 'start' | 'center' | 'end';
   preferPlacement?: 'right' | 'left' | 'bottom-bar' | 'left-gutter';
   actionLabel?: string;
@@ -126,6 +129,7 @@ export interface SavedTourState {
 /** Standard ordered walkthrough for client accounts (Freemium / Guest / Premium). */
 export const FULL_TOUR_ORDER: readonly TourId[] = [
   'filtros',
+  'listados',
   'anuncio',
   'agenda',
   'tienda',
@@ -165,6 +169,7 @@ export function getFullTourOrderForRole(role: TourRoleContext): readonly TourId[
     case 'admin':
       return [
         'filtros',
+        'listados',
         'anuncio',
         'agenda',
         'tienda',
@@ -175,10 +180,10 @@ export function getFullTourOrderForRole(role: TourRoleContext): readonly TourId[
         'crm',
       ];
     case 'verificador':
-      return ['filtros', 'anuncio', 'verificador', 'agenda', 'cuenta'];
+      return ['filtros', 'listados', 'anuncio', 'verificador', 'agenda', 'cuenta'];
     case 'distribuidor':
     case 'afiliado':
-      return ['filtros', 'anuncio', 'agenda', 'crm', 'cuenta'];
+      return ['filtros', 'listados', 'anuncio', 'agenda', 'crm', 'cuenta'];
     case 'guest':
     case 'freemium':
     case 'premium':
@@ -192,13 +197,19 @@ const BASE_TOUR_DEFINITIONS: Record<TourId, TourDefinition> = {
     id: 'filtros',
     label: 'Filtros y Mapa',
     shortLabel: 'Filtros',
-    description: 'Paso a paso desde Tipo de operación (Alquiler/Venta) hasta la vista Mapa.',
+    description: 'Paso a paso desde Tipo de operación (Alquiler/Venta) hasta la barra Lista 1 / Lista 2 / Mapa.',
+  },
+  listados: {
+    id: 'listados',
+    label: 'Listados',
+    shortLabel: 'Listados',
+    description: 'Comparativa entre Lista 1 (tarjetas completas), Lista 2 (filas compactas con barra inferior y Notas) y Mapa.',
   },
   anuncio: {
     id: 'anuncio',
     label: 'Panel Anuncios',
     shortLabel: 'Anuncios',
-    description: 'Dirección con portal (Premium), Ver mapa, fotos, informe, contacto y estados.',
+    description: 'Adaptado a Lista 1 y Lista 2: dirección con portal, mapa, fotos, barra de acciones, Notas, informe y estados.',
   },
   agenda: {
     id: 'agenda',
@@ -334,6 +345,7 @@ export function markTourSeen(userId?: string | null): void {
 
 const VALID_TOUR_IDS = new Set<string>([
   'filtros',
+  'listados',
   'anuncio',
   'agenda',
   'tienda',
@@ -423,6 +435,7 @@ export interface TourOptions {
   isAuthenticated?: boolean;
   freeWelcomeAvailable?: boolean;
   stripeMode?: TourStripeMode;
+  listLayout?: 'list' | 'list2' | 'map';
   prices?: Partial<TourPrices>;
 }
 
@@ -1226,13 +1239,13 @@ export function getGuidedTourStepsForId(
             id: 'filtros-vista-mapa',
             tourId: 'filtros',
             badge: 'Actualizado',
-            title: 'Cambiar entre Lista, Lista 2 y Mapa interactivo',
+            title: 'Cambiar entre Lista 1, Lista 2 y Mapa interactivo',
             summary:
-              'Alterna entre la vista de tarjetas (Lista), la nueva vista compacta por filas en ordenador (Lista 2) con todas las opciones, y el mapa interactivo con el total exacto de resultados filtrados.',
-            howTo: 'Usa «Lista 2» para escanear más anuncios por pantalla en filas horizontales (con paneles desplegables para Guías Premium y Mensajes TOP). Pulsa «Mapa» para explorar por círculos y pines con precio.',
+              'Alterna entre la vista de tarjetas (Lista 1), la vista compacta en filas de 5 columnas (Lista 2) con barra inferior y recuadro de Notas, y el Mapa interactivo con el total exacto de resultados.',
+            howTo: 'En el siguiente recorrido «Listados» te enseñamos paso a paso las diferencias entre Lista 1, Lista 2 y Mapa.',
             bullets: [
-              'Lista = tarjetas completas · Lista 2 = filas compactas con el 100 % de las opciones.',
-              'Tu elección entre Lista y Lista 2 se recuerda en el navegador.',
+              'Lista 1 = tarjetas completas con guías y mensajes abiertos.',
+              'Lista 2 = filas compactas con barra inferior de botones y Notas.',
               'En Mapa: círculos por localidades/barrios y marca azul «V» si incluyen Venta.',
             ],
             targetSelector: '[data-tour="view-mode-toggle"]',
@@ -1247,7 +1260,181 @@ export function getGuidedTourStepsForId(
         'Filtros'
       );
 
+    case 'listados':
+      return renumberBadges(
+        [
+          {
+            id: 'listados-selector-vistas',
+            tourId: 'listados',
+            badge: 'Nuevo',
+            title: 'Selector Lista 1, Lista 2 y Mapa',
+            summary:
+              'Aquí decides cómo quieres ver tus resultados: «Lista 1» (tarjetas completas), «Lista 2» (filas compactas en ordenador) o «Mapa» (búsqueda visual sobre el mapa).',
+            howTo: 'Tu preferencia entre Lista 1 y Lista 2 se guarda automáticamente en el navegador para la próxima vez.',
+            bullets: [
+              'El contador dentro de «Mapa» refleja el total exacto tras aplicar tus filtros.',
+              'Puedes cambiar de vista en cualquier momento sin perder tus filtros activos.',
+            ],
+            targetSelector: '[data-tour="view-mode-toggle"]',
+            ensureView: 'buscar',
+            ensureDisplayMode: 'list',
+            openMobileFilters: false,
+            ensureCartOpen: false,
+            scrollAlign: 'center',
+            preferPlacement: 'bottom-bar',
+            autoPlayMs: 4200,
+          },
+          {
+            id: 'listados-ordenar',
+            tourId: 'listados',
+            badge: '',
+            title: 'Ordenar resultados (recientes o precio)',
+            summary:
+              'Ordena tanto Lista 1 como Lista 2 por «Más recientes», «Precio: menor a mayor» o «Precio: mayor a menor».',
+            howTo: 'Usa «Más recientes» para contactar primero los pisos que acaban de salir.',
+            bullets: [
+              'Al cambiar el orden se mantiene el mismo número de resultados y filtros.',
+              'Funciona igual en Lista 1 y en Lista 2.',
+            ],
+            targetSelector: '[data-tour="catalog-sort"]',
+            ensureView: 'buscar',
+            openMobileFilters: false,
+            ensureCartOpen: false,
+            scrollAlign: 'center',
+            preferPlacement: 'bottom-bar',
+            autoPlayMs: 3600,
+          },
+          {
+            id: 'listados-colores-precio',
+            tourId: 'listados',
+            badge: '',
+            title: 'Colores y medias de precio',
+            summary:
+              'En todas las vistas los precios se colorean según la media de tu búsqueda: Verde (baratos), Azul (en la media) y Naranja (por encima de la media).',
+            howTo: 'Debajo ves las medias separadas de habitaciones, alquiler de inmuebles y venta.',
+            bullets: [
+              'Si cambias filtros de zona o tipo, las medias y colores se recalculan solos.',
+              'Te ayuda a detectar oportunidades al instante sin hacer cuentas.',
+            ],
+            targetSelector: '[data-tour="catalog-price-legend"]',
+            ensureView: 'buscar',
+            openMobileFilters: false,
+            ensureCartOpen: false,
+            scrollAlign: 'center',
+            preferPlacement: 'bottom-bar',
+            autoPlayMs: 3900,
+          },
+          {
+            id: 'listados-lista-1',
+            tourId: 'listados',
+            badge: '',
+            title: 'Vista Lista 1 (tarjetas completas)',
+            summary:
+              'Muestra cada anuncio en una tarjeta amplia con foto grande, datos, guías y cuadro de mensajes desplegados directamente.',
+            howTo: 'Ideal en móvil o cuando prefieres revisar un anuncio completo con todo abierto sin desplegar nada.',
+            bullets: [
+              'Los botones «Ver Descripción», «Agendar visita» y «¿Cómo es la zona?» están junto a los detalles del piso.',
+              'Las 5 Guías Premium y el cuadro de mensajes enviados se ven siempre expandidos.',
+            ],
+            targetSelector: '[data-tour="listing-card"]',
+            ensureView: 'buscar',
+            ensureDisplayMode: 'list',
+            openMobileFilters: false,
+            ensureCartOpen: false,
+            scrollAlign: 'start',
+            preferPlacement: 'left-gutter',
+            autoPlayMs: 4300,
+          },
+          {
+            id: 'listados-lista-2-cabecera',
+            tourId: 'listados',
+            badge: 'Nuevo',
+            title: 'Vista Lista 2 (5 columnas compactas)',
+            summary:
+              'Diseñada para escanear muchos anuncios rápido en una misma pantalla: FECHA / FOTO, CONTACTO, INMUEBLE Y ZONA, PRECIO / MSJS y ESTADO.',
+            howTo: 'Cada fila tiene el 100 % de las funciones de Lista 1, pero más ordenadas y con paneles desplegables para Guías y Mensajes.',
+            bullets: [
+              'La Referencia RP aparece en la columna CONTACTO (y el enlace al portal solo con acceso activo).',
+              'Pulsa «Mensajes (0)» en PRECIO / MSJS para abrir las plantillas de WhatsApp.',
+            ],
+            targetSelector: '[data-tour="catalog-list2-header"]',
+            ensureView: 'buscar',
+            ensureDisplayMode: 'list2',
+            openMobileFilters: false,
+            ensureCartOpen: false,
+            scrollAlign: 'start',
+            preferPlacement: 'bottom-bar',
+            autoPlayMs: 4400,
+          },
+          {
+            id: 'listados-lista-2-barra-acciones',
+            tourId: 'listados',
+            badge: 'Nuevo',
+            title: 'Barra inferior de acciones en Lista 2',
+            summary:
+              'Debajo de las 5 columnas tienes en una sola fila todos los botones secundarios: Descripción, Agendar visita, ¿Cómo es la zona?, Guías (5), Informe del Verificador y Sin reportes / Reportes.',
+            howTo: 'Pulsa «Guías (5)» para desplegar las 5 guías debajo de la fila; el resto abre su ventana directa.',
+            bullets: [
+              'Así la columna «INMUEBLE Y ZONA» queda mucho más limpia y fácil de leer.',
+              'Si eres Verificador, también aparece aquí el botón verde «Verificar».',
+            ],
+            targetSelector: '[data-tour="listing-row-actions-bar"]',
+            ensureView: 'buscar',
+            ensureDisplayMode: 'list2',
+            openMobileFilters: false,
+            ensureCartOpen: false,
+            scrollAlign: 'center',
+            preferPlacement: 'bottom-bar',
+            autoPlayMs: 4400,
+          },
+          {
+            id: 'listados-lista-2-notas',
+            tourId: 'listados',
+            badge: 'Nuevo',
+            title: 'Recuadro de NOTAS privadas (Lista 2)',
+            summary:
+              'Alineado justo debajo de la columna ESTADO tienes tu caja personal de Notas para apuntar lo que hablaste con el propietario (horario, fianza, impresión, etc.).',
+            howTo: 'Escribe tu nota y sal del recuadro (o pulsa Ctrl+Enter) para guardarla automáticamente en privado en tu cuenta.',
+            bullets: [
+              'Solo tú puedes ver tus notas: nunca se comparten con otros usuarios.',
+              'Se sincronizan con tus listas privadas en la nube.',
+            ],
+            targetSelector: '[data-tour="listing-row-notes"]',
+            ensureView: 'buscar',
+            ensureDisplayMode: 'list2',
+            openMobileFilters: false,
+            ensureCartOpen: false,
+            scrollAlign: 'center',
+            preferPlacement: 'bottom-bar',
+            autoPlayMs: 4200,
+          },
+          {
+            id: 'listados-mapa',
+            tourId: 'listados',
+            badge: '',
+            title: 'Vista Mapa interactivo',
+            summary:
+              'Explora geográficamente todos los anuncios filtrados agrupados por círculos en provincias, localidades y barrios.',
+            howTo: 'Haz zoom o pulsa un círculo para ver las viviendas exactas con su precio coloreado y la marca azul «V» si son de venta.',
+            bullets: [
+              'Pulsa cualquier pin para abrir un resumen con acceso directo al contacto.',
+              'Usa «Lista 1» o «Lista 2» arriba para volver a los listados.',
+            ],
+            targetSelector: '[data-tour="view-mode-toggle"]',
+            ensureView: 'buscar',
+            ensureDisplayMode: 'map',
+            openMobileFilters: false,
+            ensureCartOpen: false,
+            scrollAlign: 'center',
+            preferPlacement: 'bottom-bar',
+            autoPlayMs: 4000,
+          },
+        ],
+        'Listados'
+      );
+
     case 'anuncio': {
+      const isList2 = opts.listLayout === 'list2';
       const unlockActionText =
         role === 'freemium'
           ? `desbloquear ese contacto (${pSingle}) o activar un pase (${p1d}, ${p7d}...)`
@@ -1257,13 +1444,40 @@ export function getGuidedTourStepsForId(
       const showFreeGift = role === 'freemium' && opts.freeWelcomeAvailable === true;
 
       const steps: GuidedTourStep[] = [
+        ...(isList2
+          ? [
+              {
+                id: 'anuncio-lista2-estructura',
+                tourId: 'anuncio' as TourId,
+                badge: 'Lista 2',
+                title: 'Recorrido adaptado a Lista 2 (5 columnas + barra inferior)',
+                summary:
+                  'Estás viendo la versión compacta Lista 2: arriba tienes 5 columnas (FECHA / FOTO, CONTACTO, INMUEBLE Y ZONA, PRECIO / MSJS y ESTADO), y debajo una barra única con los botones secundarios y tus NOTAS.',
+                howTo: 'Si cambias a «Lista 1», este mismo recorrido se adapta automáticamente a la tarjeta completa.',
+                bullets: [
+                  'Recuerda: puedes ver la comparativa completa en Mi cuenta → Recorridos → Listados.',
+                  'Todos los botones y estados hacen lo mismo que en Lista 1, pero ocupando menos altura.',
+                ],
+                targetSelector: '[data-tour="catalog-list2-header"]',
+                ensureView: 'buscar' as AppView,
+                ensureDisplayMode: 'list2' as const,
+                openMobileFilters: false,
+                ensureCartOpen: false,
+                scrollAlign: 'start' as const,
+                preferPlacement: 'bottom-bar' as const,
+                autoPlayMs: 4200,
+              },
+            ]
+          : []),
         {
           id: 'anuncio-tipo',
           tourId: 'anuncio',
           badge: 'Actualizado',
           title: 'Insignias ordenadas: Tipo, Particular y ALQUILER / VENTA',
           summary:
-            'De un vistazo ves siempre en este orden: 1º el tipo de inmueble (Piso, Habitación, Estudio...), 2º si es Particular o Inmobiliaria encubierta, y 3º si es ALQUILER o VENTA.',
+            isList2
+              ? 'En la columna INMUEBLE Y ZONA ves siempre en este orden: 1º tipo de inmueble (Piso, Habitación, Estudio...), 2º Particular o Inmob. encubierta, y 3º ALQUILER o VENTA.'
+              : 'De un vistazo ves siempre en este orden: 1º el tipo de inmueble (Piso, Habitación, Estudio...), 2º si es Particular o Inmobiliaria encubierta, y 3º si es ALQUILER o VENTA.',
           howTo: 'La etiqueta azul cielo «ALQUILER» indica renta mensual y la índigo «VENTA» indica compra (omitiendo «/ mes»).',
           bullets: [
             'En RastreaPisos solo se muestran anuncios de particulares.',
@@ -1282,8 +1496,9 @@ export function getGuidedTourStepsForId(
           tourId: 'anuncio',
           badge: '',
           title: 'Corazón de Favoritos (fondo arcoíris)',
-          summary:
-            'Guarda este anuncio en tu lista privada de Favoritos para localizarlo rápido cuando quieras.',
+          summary: isList2
+            ? 'En Lista 2 el corazón está en la columna PRECIO / MSJS, junto al botón «Ayuda». Guarda este anuncio en tu lista privada de Favoritos.'
+            : 'Guarda este anuncio en tu lista privada de Favoritos para localizarlo rápido cuando quieras.',
           howTo: 'Al marcarlo, el fondo de la tarjeta cambia a arcoíris (si no tiene otro estado marcado).',
           bullets: [
             'Puedes filtrar solo tus favoritos desde Filtros → SOLO FAVORITOS.',
@@ -1493,9 +1708,12 @@ export function getGuidedTourStepsForId(
           id: 'anuncio-referencia',
           tourId: 'anuncio',
           badge: '',
-          title: 'Referencia RastreaPisos',
-          summary:
-            'Cada anuncio tiene un código único (ej.: RP-0610) para localizarlo en segundos desde Filtros o al hablar con soporte.',
+          title: isList2 ? 'Referencia RastreaPisos (columna CONTACTO)' : 'Referencia RastreaPisos',
+          summary: isList2
+            ? isLockedBuyer
+              ? 'En Lista 2 el código único (ej.: RP-0610) aparece en la columna CONTACTO, justo debajo de «CONTACTAR». El portal de origen permanece oculto hasta desbloquear el anuncio.'
+              : 'En Lista 2 el código único (ej.: RP-0610) y el enlace al portal aparecen en la columna CONTACTO, justo debajo de «CONTACTAR».'
+            : 'Cada anuncio tiene un código único (ej.: RP-0610) para localizarlo en segundos desde Filtros o al hablar con soporte.',
           howTo: 'Anótalo o pégalo en Filtros → Referencia RastreaPisos para volver directo a este inmueble.',
           bullets: [
             'Te permite identificar el piso aunque cambie de posición en el listado.',
@@ -1529,16 +1747,43 @@ export function getGuidedTourStepsForId(
           preferPlacement: 'bottom-bar',
           autoPlayMs: 4200,
         },
+        ...(isList2
+          ? [
+              {
+                id: 'anuncio-lista2-barra-acciones',
+                tourId: 'anuncio' as TourId,
+                badge: 'Lista 2',
+                title: 'Barra inferior de acciones en Lista 2',
+                summary:
+                  'En Lista 2 todos los botones secundarios están reunidos en esta fila inferior bajo las 5 columnas: Descripción, Agendar visita, ¿Cómo es la zona?, Guías (5), Informe del Verificador y Sin reportes.',
+                howTo: 'Así tienes las acciones rápidas en un solo vistazo horizontal, junto a tu recuadro de NOTAS.',
+                bullets: [
+                  'En Lista 1 estos botones se reparten dentro de la ficha superior e inferior.',
+                  'Pulsa «Guías (5)» para desplegar las guías debajo de esta barra.',
+                ],
+                targetSelector: '[data-tour="listing-row-actions-bar"]',
+                ensureView: 'buscar' as AppView,
+                ensureDisplayMode: 'list2' as const,
+                openMobileFilters: false,
+                ensureCartOpen: false,
+                scrollAlign: 'center' as const,
+                preferPlacement: 'bottom-bar' as const,
+                autoPlayMs: 4100,
+              },
+            ]
+          : []),
         {
           id: 'anuncio-descripcion',
           tourId: 'anuncio',
           badge: 'Actualizado',
-          title: 'Botón Ver Descripción (con lectura por voz)',
+          title: isList2
+            ? 'Botón Descripción (barra inferior · con voz)'
+            : 'Botón Ver Descripción (con lectura por voz)',
           summary:
             'Abre el texto completo del anuncio con condiciones, estancia, gastos incluidos y observaciones del propietario o verificador. Ahora puedes escucharlo en voz alta.',
           howTo: isLockedBuyer
             ? `Si está capado, para descaparlo solo tienes que ${unlockActionText}.`
-            : 'Pulsa «Ver Descripción» y usa «Escuchar» / «Parar locución» para oír el anuncio sin leer.',
+            : 'Pulsa el botón y usa «Escuchar» / «Parar locución» para oír el anuncio sin leer.',
           bullets: [
             'Incluye botón de locución en voz alta para escuchar cómodamente.',
             'Revisa fianza, duración mínima y requisitos antes de contactar.',
@@ -1555,7 +1800,9 @@ export function getGuidedTourStepsForId(
           id: 'anuncio-agendar',
           tourId: 'anuncio',
           badge: '',
-          title: 'Botón Agendar visita → Agenda',
+          title: isList2
+            ? 'Botón Agendar visita (barra inferior)'
+            : 'Botón Agendar visita → Agenda',
           summary:
             'Cuando acuerdes una cita con el propietario, guarda aquí el día y la hora para que no se te pase y aparezca en tu calendario.',
           howTo: isLockedBuyer
@@ -1572,6 +1819,27 @@ export function getGuidedTourStepsForId(
           scrollAlign: 'center',
           preferPlacement: 'bottom-bar',
           autoPlayMs: 3800,
+        },
+        {
+          id: 'anuncio-zona',
+          tourId: 'anuncio',
+          badge: 'Nuevo',
+          title: 'Botón ¿Cómo es la zona?',
+          summary:
+            'Abre un resumen del barrio o localidad con historia, perfil de la zona y referencias útiles antes de ir a visitar.',
+          howTo: isList2
+            ? 'En Lista 2 lo encuentras en la barra inferior junto a «Agendar visita».'
+            : 'En Lista 1 está junto a «Ver Descripción» y «Agendar visita».',
+          bullets: [
+            'Te ayuda a comparar rápidamente dos barrios distintos.',
+          ],
+          targetSelector: '[data-tour="listing-zone-btn"]',
+          ensureView: 'buscar',
+          openMobileFilters: false,
+          ensureCartOpen: false,
+          scrollAlign: 'center',
+          preferPlacement: 'bottom-bar',
+          autoPlayMs: 3400,
         },
         {
           id: 'anuncio-fotos',
@@ -1620,7 +1888,9 @@ export function getGuidedTourStepsForId(
           tourId: 'anuncio',
           badge: 'Actualizado',
           title: hasFullReportAccess
-            ? 'Botón Informe del Verificador'
+            ? isList2
+              ? 'Botón Informe del Verificador (barra inferior)'
+              : 'Botón Informe del Verificador'
             : 'Botón Informe del Verificador (Premium)',
           summary: hasFullReportAccess
             ? 'Situado siempre justo antes de «Sin reportes». Abre el informe completo con capturas del anuncio, prueba de WhatsApp, observaciones y fecha exacta de comprobación (o aparece desactivado si aún no está verificado).'
@@ -1639,6 +1909,27 @@ export function getGuidedTourStepsForId(
           scrollAlign: 'center',
           preferPlacement: 'bottom-bar',
           autoPlayMs: 4000,
+        },
+        {
+          id: 'anuncio-reportes',
+          tourId: 'anuncio',
+          badge: 'Nuevo',
+          title: 'Botón Sin reportes / Reportes (comunidad)',
+          summary:
+            'Consulta si otros usuarios han reportado incidencias recientes en este anuncio (estafa, ya alquilado, agencia encubierta) o envía un aviso si detectas algún problema.',
+          howTo: isList2
+            ? 'En Lista 2 está al final de los botones de la barra inferior, justo antes del recuadro de NOTAS.'
+            : 'En Lista 1 está junto a «Informe del Verificador» en el bloque de estados.',
+          bullets: [
+            'Te protege entre todos frente a anuncios dudosos o duplicados.',
+          ],
+          targetSelector: '[data-tour="listing-community-reports-btn"]',
+          ensureView: 'buscar',
+          openMobileFilters: false,
+          ensureCartOpen: false,
+          scrollAlign: 'center',
+          preferPlacement: 'bottom-bar',
+          autoPlayMs: 3600,
         },
         {
           id: 'anuncio-propietario-nombre',
@@ -1866,8 +2157,57 @@ export function getGuidedTourStepsForId(
           preferPlacement: 'bottom-bar',
           autoPlayMs: 4200,
         },
+        ...(isList2
+          ? [
+              {
+                id: 'anuncio-lista2-notas',
+                tourId: 'anuncio' as TourId,
+                badge: 'Lista 2',
+                title: 'Recuadro de NOTAS privadas (bajo ESTADO)',
+                summary:
+                  'Exclusivo de la vista Lista 2: escribe aquí cualquier apunte personal sobre el anuncio (horario de llamada, requisitos, fianza o si ya acordaste cita).',
+                howTo: 'Se guarda solo en tu cuenta al salir del recuadro o al pulsar Ctrl+Enter.',
+                bullets: [
+                  'Solo tú puedes ver y editar tus notas.',
+                  'Siempre queda alineado bajo la columna ESTADO para tenerlo a mano.',
+                ],
+                targetSelector: '[data-tour="listing-row-notes"]',
+                ensureView: 'buscar' as AppView,
+                ensureDisplayMode: 'list2' as const,
+                openMobileFilters: false,
+                ensureCartOpen: false,
+                scrollAlign: 'center' as const,
+                preferPlacement: 'bottom-bar' as const,
+                autoPlayMs: 4100,
+              },
+            ]
+          : []),
         ...(role === 'premium' || role === 'admin'
           ? [
+              ...(isList2
+                ? [
+                    {
+                      id: 'anuncio-lista2-guias-boton',
+                      tourId: 'anuncio' as TourId,
+                      badge: 'Lista 2',
+                      title: 'Botón desplegable Guías (5) en Lista 2',
+                      summary:
+                        'En Lista 2 las 5 Guías Premium están plegadas en este botón amarillo de la barra inferior para mantener cada fila compacta.',
+                      howTo: 'Al pulsar «Guías (5)» se despliegan las 5 guías justo debajo de la fila. ¡Las abrimos ahora para ti!',
+                      bullets: [
+                        'En Lista 1 las 5 guías aparecen siempre abiertas en la tarjeta.',
+                      ],
+                      targetSelector: '[data-tour="listing-guides-toggle"]',
+                      ensureView: 'buscar' as AppView,
+                      ensureDisplayMode: 'list2' as const,
+                      openMobileFilters: false,
+                      ensureCartOpen: false,
+                      scrollAlign: 'center' as const,
+                      preferPlacement: 'bottom-bar' as const,
+                      autoPlayMs: 3900,
+                    },
+                  ]
+                : []),
               {
                 id: 'anuncio-guia-anti-estafa',
                 tourId: 'anuncio' as TourId,
@@ -1883,6 +2223,7 @@ export function getGuidedTourStepsForId(
                 ],
                 targetSelector: '[data-tour="listing-guide-anti-estafa"]',
                 ensureView: 'buscar' as AppView,
+                autoExpandGuides: isList2,
                 openMobileFilters: false,
                 ensureCartOpen: false,
                 scrollAlign: 'center' as const,
@@ -1903,6 +2244,7 @@ export function getGuidedTourStepsForId(
                 ],
                 targetSelector: '[data-tour="listing-guide-documentos"]',
                 ensureView: 'buscar' as AppView,
+                autoExpandGuides: isList2,
                 openMobileFilters: false,
                 ensureCartOpen: false,
                 scrollAlign: 'center' as const,
@@ -1923,6 +2265,7 @@ export function getGuidedTourStepsForId(
                 ],
                 targetSelector: '[data-tour="listing-guide-encontrar-habitacion"]',
                 ensureView: 'buscar' as AppView,
+                autoExpandGuides: isList2,
                 openMobileFilters: false,
                 ensureCartOpen: false,
                 scrollAlign: 'center' as const,
@@ -1943,6 +2286,7 @@ export function getGuidedTourStepsForId(
                 ],
                 targetSelector: '[data-tour="listing-guide-motivos-rechazo"]',
                 ensureView: 'buscar' as AppView,
+                autoExpandGuides: isList2,
                 openMobileFilters: false,
                 ensureCartOpen: false,
                 scrollAlign: 'center' as const,
@@ -1963,6 +2307,7 @@ export function getGuidedTourStepsForId(
                 ],
                 targetSelector: '[data-tour="listing-guide-cuanto-ganar"]',
                 ensureView: 'buscar' as AppView,
+                autoExpandGuides: isList2,
                 openMobileFilters: false,
                 ensureCartOpen: false,
                 scrollAlign: 'center' as const,
@@ -1975,10 +2320,15 @@ export function getGuidedTourStepsForId(
           id: 'anuncio-cuadrado-mensajes',
           tourId: 'anuncio',
           badge: '',
-          title: 'Cuadrado de mensajes enviados (0)',
-          summary:
-            'Al principio aparece en 0 porque todavía NO tienes ningún mensaje enviado en este anuncio. Desde aquí podrás elegir los mejores mensajes preparados para chatear con el propietario/a directamente.',
-          howTo: 'Toca este cuadro para ver y escoger plantillas recomendadas (TOP 1, 2, 3) y lanzarlas directo a WhatsApp.',
+          title: isList2
+            ? 'Botón desplegable Mensajes (0) (columna PRECIO / MSJS)'
+            : 'Cuadrado de mensajes enviados (0)',
+          summary: isList2
+            ? 'En Lista 2 aparece plegado como botón «Mensajes (0)» bajo el precio. Al principio está en 0 porque todavía NO tienes ningún mensaje enviado en este anuncio.'
+            : 'Al principio aparece en 0 porque todavía NO tienes ningún mensaje enviado en este anuncio. Desde aquí podrás elegir los mejores mensajes preparados para chatear con el propietario/a directamente.',
+          howTo: isList2
+            ? 'Pulsa «Mensajes (0)» para desplegar las plantillas recomendadas (TOP 1, 2, 3) y lanzarlas directo a WhatsApp.'
+            : 'Toca este cuadro para ver y escoger plantillas recomendadas (TOP 1, 2, 3) y lanzarlas directo a WhatsApp.',
           bullets: [
             'Te ahorra pensar qué escribir y mejora la respuesta del propietario.',
             'Cada mensaje que envías queda registrado en este contador.',
@@ -2611,13 +2961,13 @@ export function getGuidedTourStepsForId(
           {
             id: 'cuenta-recorridos',
             tourId: 'cuenta',
-            badge: 'Nuevo',
-            title: 'Panel Recorridos con buscador y voz',
+            badge: 'Actualizado',
+            title: 'Panel Recorridos con Listados, buscador y voz',
             summary:
-              'Desde Mi cuenta → Recorridos puedes buscar cualquier explicación, filtrar por rol, reproducir la locución con PLAY y saltar al paso exacto sobre la pantalla real.',
+              'Desde Mi cuenta → Recorridos puedes abrir el nuevo recorrido «Listados» (Lista 1, Lista 2 y Mapa), buscar cualquier explicación, reproducir la locución con PLAY y saltar al paso exacto sobre la pantalla real.',
             howTo: 'Pulsa «Ver sobre la pantalla real» en cualquier paso para ir directamente a esa parte de la aplicación.',
             bullets: [
-              'Todos los pasos y controles se muestran sin barras de desplazamiento.',
+              'El recorrido de Anuncios se adapta automáticamente si estás en Lista 1 o en Lista 2.',
               'También encontrarás las secciones «FAQ´S inmobiliarias» y «FAQS de aplicacion» actualizadas.',
             ],
             targetSelector: 'main',

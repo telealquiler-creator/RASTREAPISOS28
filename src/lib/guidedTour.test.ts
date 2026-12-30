@@ -74,6 +74,7 @@ test('resolveTourRole and role-based orders differentiate guest, freemium, premi
 
   assert.deepEqual(getFullTourOrderForRole('freemium'), [
     'filtros',
+    'listados',
     'anuncio',
     'agenda',
     'tienda',
@@ -83,6 +84,7 @@ test('resolveTourRole and role-based orders differentiate guest, freemium, premi
   ]);
   assert.deepEqual(getFullTourOrderForRole('verificador'), [
     'filtros',
+    'listados',
     'anuncio',
     'verificador',
     'agenda',
@@ -90,6 +92,7 @@ test('resolveTourRole and role-based orders differentiate guest, freemium, premi
   ]);
   assert.deepEqual(getFullTourOrderForRole('distribuidor'), [
     'filtros',
+    'listados',
     'anuncio',
     'agenda',
     'crm',
@@ -97,6 +100,7 @@ test('resolveTourRole and role-based orders differentiate guest, freemium, premi
   ]);
   assert.deepEqual(getFullTourOrderForRole('admin'), [
     'filtros',
+    'listados',
     'anuncio',
     'agenda',
     'tienda',
@@ -112,11 +116,13 @@ test('resolveTourRole and role-based orders differentiate guest, freemium, premi
     partnerCatalog.find((t) => t.id === 'cuenta')?.description || '',
     /cobros/i
   );
+  assert.ok(partnerCatalog.some((t) => t.id === 'listados' && t.label === 'Listados'));
 });
 
 test('full client tour includes Referencia, Informe, Pago, Mi cuenta sections, and dynamic prices without credits leak', () => {
   assert.deepEqual(FULL_TOUR_ORDER, [
     'filtros',
+    'listados',
     'anuncio',
     'agenda',
     'tienda',
@@ -516,4 +522,56 @@ test('computeSafeScrollDelta keeps targets inside the unobstructed band', () => 
     reservedBottom: 0,
   });
   assert.ok(up < 0);
+});
+
+test('listados tour covers Lista 1, Lista 2, actions bar, Notas, and Mapa; anuncio adapts to list2', () => {
+  const listados = getGuidedTourStepsForId('listados', {
+    plan: 'premium',
+    role: 'premium',
+    creditsEnabled: false,
+  });
+  for (const id of [
+    'listados-selector-vistas',
+    'listados-ordenar',
+    'listados-colores-precio',
+    'listados-lista-1',
+    'listados-lista-2-cabecera',
+    'listados-lista-2-barra-acciones',
+    'listados-lista-2-notas',
+    'listados-mapa',
+  ]) {
+    assert.ok(listados.some((s) => s.id === id), `Missing listados step ${id}`);
+  }
+  assert.equal(listados.find((s) => s.id === 'listados-lista-1')?.ensureDisplayMode, 'list');
+  assert.equal(listados.find((s) => s.id === 'listados-lista-2-notas')?.ensureDisplayMode, 'list2');
+  assert.equal(listados.find((s) => s.id === 'listados-mapa')?.ensureDisplayMode, 'map');
+
+  const anuncioList1 = getGuidedTourStepsForId('anuncio', {
+    plan: 'premium',
+    role: 'premium',
+    listLayout: 'list',
+    creditsEnabled: false,
+  });
+  const anuncioList2 = getGuidedTourStepsForId('anuncio', {
+    plan: 'premium',
+    role: 'premium',
+    listLayout: 'list2',
+    creditsEnabled: false,
+  });
+
+  assert.ok(!anuncioList1.some((s) => s.id === 'anuncio-lista2-notas'));
+  assert.ok(anuncioList2.some((s) => s.id === 'anuncio-lista2-estructura'));
+  assert.ok(anuncioList2.some((s) => s.id === 'anuncio-lista2-barra-acciones'));
+  assert.ok(anuncioList2.some((s) => s.id === 'anuncio-lista2-notas'));
+  assert.ok(anuncioList2.some((s) => s.id === 'anuncio-lista2-guias-boton'));
+  assert.equal(
+    anuncioList2.find((s) => s.id === 'anuncio-guia-anti-estafa')?.autoExpandGuides,
+    true
+  );
+  assert.equal(
+    anuncioList1.find((s) => s.id === 'anuncio-guia-anti-estafa')?.autoExpandGuides,
+    false
+  );
+  assert.ok(anuncioList1.some((s) => s.id === 'anuncio-zona'));
+  assert.ok(anuncioList2.some((s) => s.id === 'anuncio-reportes'));
 });

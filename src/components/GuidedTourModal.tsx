@@ -65,9 +65,11 @@ interface GuidedTourModalProps {
   unlockCredits?: number;
   creditsEnabled?: boolean;
   prices?: Partial<TourPrices>;
+  listLayout?: 'list' | 'list2' | 'map';
   filterSignals?: TourFilterSignals;
   onClose: () => void;
   onNavigate?: (view: AppView) => void;
+  onSetCatalogDisplayMode?: (mode: 'list' | 'list2' | 'map') => void;
   onSetMobileFiltersOpen?: (open: boolean) => void;
   onEnsureDesktopFiltersOpen?: () => void;
   onSetCartOpen?: (open: boolean) => void;
@@ -124,9 +126,11 @@ export function GuidedTourModal({
   unlockCredits = 0,
   creditsEnabled = false,
   prices,
+  listLayout = 'list',
   filterSignals,
   onClose,
   onNavigate,
+  onSetCatalogDisplayMode,
   onSetMobileFiltersOpen,
   onEnsureDesktopFiltersOpen,
   onSetCartOpen,
@@ -223,6 +227,7 @@ export function GuidedTourModal({
 
   const onCloseRef = useRef(onClose);
   const onNavigateRef = useRef(onNavigate);
+  const onSetCatalogDisplayModeRef = useRef(onSetCatalogDisplayMode);
   const onSetMobileFiltersOpenRef = useRef(onSetMobileFiltersOpen);
   const onEnsureDesktopFiltersOpenRef = useRef(onEnsureDesktopFiltersOpen);
   const onSetCartOpenRef = useRef(onSetCartOpen);
@@ -231,6 +236,7 @@ export function GuidedTourModal({
 
   onCloseRef.current = onClose;
   onNavigateRef.current = onNavigate;
+  onSetCatalogDisplayModeRef.current = onSetCatalogDisplayMode;
   onSetMobileFiltersOpenRef.current = onSetMobileFiltersOpen;
   onEnsureDesktopFiltersOpenRef.current = onEnsureDesktopFiltersOpen;
   onSetCartOpenRef.current = onSetCartOpen;
@@ -277,6 +283,7 @@ export function GuidedTourModal({
       unlockCredits,
       creditsEnabled,
       stripeMode,
+      listLayout,
       prices:
         priceSingle !== undefined ||
         price1d !== undefined ||
@@ -308,6 +315,7 @@ export function GuidedTourModal({
       unlockCredits,
       creditsEnabled,
       stripeMode,
+      listLayout,
       priceSingle,
       price1d,
       price7d,
@@ -572,6 +580,7 @@ export function GuidedTourModal({
     clearSavedTourState(tourUserId);
     onActiveTourFilterChangeRef.current?.(null);
     window.dispatchEvent(new CustomEvent('rp-tour-offers', { detail: { open: false } }));
+    window.dispatchEvent(new CustomEvent('rp-tour-guides', { detail: { open: false } }));
     onSetMobileFiltersOpenRef.current?.(false);
     onCloseRef.current();
   }, [tourUserId]);
@@ -645,6 +654,9 @@ export function GuidedTourModal({
 
     if (step.ensureView) {
       onNavigateRef.current?.(step.ensureView);
+    }
+    if (step.ensureDisplayMode) {
+      onSetCatalogDisplayModeRef.current?.(step.ensureDisplayMode);
     }
     if (step.ensureDesktopFiltersOpen) {
       onEnsureDesktopFiltersOpenRef.current?.();
@@ -743,6 +755,8 @@ export function GuidedTourModal({
 
   // Auto-open/close the "Ver ofertas" dropdown on the first listing card when the step highlights it
   const shouldOpenOffers = Boolean(open && !minimized && current?.autoExpandOffers);
+  // Auto-open/close the "Guías" strip in Lista 2 on the first listing card when the step highlights a guide
+  const shouldOpenGuides = Boolean(open && !minimized && current?.autoExpandGuides);
 
   useEffect(() => {
     window.dispatchEvent(
@@ -751,10 +765,17 @@ export function GuidedTourModal({
   }, [shouldOpenOffers, currentId]);
 
   useEffect(() => {
+    window.dispatchEvent(
+      new CustomEvent('rp-tour-guides', { detail: { open: shouldOpenGuides } })
+    );
+  }, [shouldOpenGuides, currentId]);
+
+  useEffect(() => {
     return () => {
       stopSpeechRef.current();
       onActiveTourFilterChangeRef.current?.(null);
       window.dispatchEvent(new CustomEvent('rp-tour-offers', { detail: { open: false } }));
+      window.dispatchEvent(new CustomEvent('rp-tour-guides', { detail: { open: false } }));
     };
   }, []);
 

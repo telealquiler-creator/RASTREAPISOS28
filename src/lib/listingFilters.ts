@@ -799,4 +799,43 @@ export function cleanPlaceForTitle(
     .trim();
 }
 
+const KNOWN_PORTAL_HOSTS: ReadonlyArray<{ pattern: RegExp; label: string }> = [
+  { pattern: /idealista/i, label: 'Idealista' },
+  { pattern: /fotocasa/i, label: 'Fotocasa' },
+  { pattern: /habitaclia/i, label: 'Habitaclia' },
+  { pattern: /pisos\.com/i, label: 'Pisos.com' },
+  { pattern: /milanuncios/i, label: 'Milanuncios' },
+  { pattern: /yaencontre/i, label: 'Yaencontre' },
+];
 
+export function getListingPortals(listing: {
+  portal?: string;
+  listingUrl?: string;
+}): string[] {
+  const portals = new Set<string>();
+  const rawPortal = (listing.portal || '').trim();
+  if (rawPortal) {
+    for (const part of rawPortal.split(/\s*[·,;/|]+\s*/)) {
+      const cleaned = part.trim();
+      if (!cleaned || /^portal$/i.test(cleaned)) continue;
+      const known = KNOWN_PORTAL_HOSTS.find((k) => k.pattern.test(cleaned));
+      portals.add(known ? known.label : cleaned);
+    }
+  }
+  const safeUrl = normalizeSafeListingUrl(listing.listingUrl);
+  if (safeUrl) {
+    try {
+      const host = new URL(safeUrl).hostname.replace(/^www\./i, '').toLowerCase();
+      const known = KNOWN_PORTAL_HOSTS.find((k) => k.pattern.test(host));
+      if (known) {
+        portals.add(known.label);
+      } else if (portals.size === 0 && host) {
+        const domainBase = host.split('.')[0] || host;
+        portals.add(domainBase.charAt(0).toUpperCase() + domainBase.slice(1));
+      }
+    } catch {
+      // ignore invalid URLs
+    }
+  }
+  return Array.from(portals);
+}

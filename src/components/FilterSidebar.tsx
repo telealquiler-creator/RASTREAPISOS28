@@ -39,6 +39,7 @@ export interface FilterFacetCounts {
   photoAll?: number;
   photoWith?: number;
   photoWithout?: number;
+  portals?: Record<string, number>;
 }
 
 interface FilterSidebarProps {
@@ -54,6 +55,8 @@ interface FilterSidebarProps {
   provinces: string[];
   cities: string[];
   neighborhoods: string[];
+  portals?: string[];
+  showPortalFilter?: boolean;
   availableDates: string[];
   favoritesCount: number;
   repeatedOwnersCount?: number;
@@ -352,6 +355,8 @@ export function FilterSidebar({
   provinces,
   cities,
   neighborhoods,
+  portals = [],
+  showPortalFilter = false,
   favoritesCount,
   repeatedOwnersCount = 0,
   facetCounts,
@@ -422,7 +427,8 @@ export function FilterSidebar({
       draftFilters.onlyWhatsAppContactable ||
       draftFilters.onlyOwnerReplies ||
       draftFilters.ownerRepeatFilter !== 'all' ||
-      (draftFilters.photoFilter && draftFilters.photoFilter !== 'all')
+      (draftFilters.photoFilter && draftFilters.photoFilter !== 'all') ||
+      (showPortalFilter && (draftFilters.portals?.length ?? 0) > 0)
   );
 
   return (
@@ -574,6 +580,24 @@ export function FilterSidebar({
             })
           }
         />
+
+        {/* Portales — exclusivo para usuarios Premium y Admin */}
+        {showPortalFilter && portals.length > 0 && (
+          <MultiSelectFilter
+            label="Portales"
+            dataTour="filter-portals"
+            tourForceOpen={activeTourFilterId === 'filter-portals'}
+            options={portals}
+            selected={draftFilters.portals || []}
+            optionCounts={facetCounts?.portals}
+            onChange={(nextPortals) =>
+              onChange({
+                ...draftFilters,
+                portals: nextPortals,
+              })
+            }
+          />
+        )}
 
         {/* Precio */}
         <div className="pt-1" data-tour="filter-price">
@@ -991,14 +1015,37 @@ export function FilterSidebar({
               </select>
             </div>
 
-            <div data-tour="filter-photo" className="border-t border-[#e2e8f0] pt-2.5">
+            <div data-tour="filter-photo" className="space-y-2 border-t border-[#e2e8f0] pt-2.5">
+              <label className="flex cursor-pointer items-center justify-between gap-2 text-xs font-bold tracking-wide text-[#0f2342] select-none rounded px-0.5">
+                <span className="flex min-w-0 items-center gap-2">
+                  <input
+                    type="checkbox"
+                    data-testid="only-with-photos-checkbox"
+                    checked={draftFilters.photoFilter === 'with'}
+                    onChange={(e) =>
+                      onChange({
+                        ...draftFilters,
+                        photoFilter: e.target.checked ? 'with' : 'all',
+                      })
+                    }
+                    className="h-4 w-4 shrink-0 rounded border-[#9aa9bc] accent-[#0f2342]"
+                  />
+                  <span className="truncate">SOLO ANUNCIOS CON FOTOS</span>
+                </span>
+                {facetCounts?.photoWith !== undefined && (
+                  <span className="shrink-0 text-xs font-bold text-[#475569] tabular-nums">
+                    ({facetCounts.photoWith})
+                  </span>
+                )}
+              </label>
+
               <label
                 htmlFor={
                   isMobileDrawer
                     ? 'photo-filter-mobile'
                     : 'photo-filter-desktop'
                 }
-                className="mb-1.5 block text-[11px] font-bold tracking-wide text-[#0f2342] uppercase"
+                className="mb-1 block text-[11px] font-bold tracking-wide text-[#0f2342] uppercase"
               >
                 Fotos del anuncio
               </label>

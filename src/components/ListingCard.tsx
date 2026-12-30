@@ -98,6 +98,7 @@ interface ListingCardProps {
   isHiddenAgency?: boolean;
   contactedAt?: string;
   note?: string;
+  onSaveNote?: (listingId: string, note: string) => boolean | void;
   onToggleFavorite: (id: string) => void;
   onToggleCategory: (id: string, category: UserListingCategory) => void;
   onToggleNoAnswer?: (id: string) => void;
@@ -121,6 +122,7 @@ interface ListingCardProps {
   currentUserName?: string;
   isCaptadorMode?: boolean;
   requiresUpgrade?: boolean;
+  hidePortalInfo?: boolean;
   showBuyButton?: boolean;
   isUnlockedIndividually?: boolean;
   isInCart?: boolean;
@@ -275,6 +277,7 @@ export function ListingCard({
   isHiddenAgency = false,
   contactedAt,
   note,
+  onSaveNote,
   onToggleFavorite,
   onToggleCategory,
   onToggleNoAnswer,
@@ -297,6 +300,7 @@ export function ListingCard({
   currentUserName,
   isCaptadorMode = false,
   requiresUpgrade = false,
+  hidePortalInfo = false,
   showBuyButton = false,
   isUnlockedIndividually = false,
   isInCart = false,
@@ -336,8 +340,13 @@ export function ListingCard({
   const [showPhotoDisclaimer, setShowPhotoDisclaimer] = useState(false);
   const [rowGuidesOpen, setRowGuidesOpen] = useState(false);
   const [rowMessagesOpen, setRowMessagesOpen] = useState(false);
+  const [rowNoteDraft, setRowNoteDraft] = useState(note || '');
   const cardRef = useRef<HTMLElement | null>(null);
   const offersPanelRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    setRowNoteDraft(note || '');
+  }, [note]);
 
   useEffect(() => {
     const handleTourOffers = (event: Event) => {
@@ -349,8 +358,21 @@ export function ListingCard({
         setShowAllPlans(false);
       }
     };
+    const handleTourGuides = (event: Event) => {
+      const custom = event as CustomEvent<{ open?: boolean }>;
+      const firstCard = document.querySelector('[data-tour="listing-card"]');
+      if (cardRef.current && firstCard === cardRef.current) {
+        setRowGuidesOpen(Boolean(custom.detail?.open));
+      } else if (!custom.detail?.open) {
+        setRowGuidesOpen(false);
+      }
+    };
     window.addEventListener('rp-tour-offers', handleTourOffers);
-    return () => window.removeEventListener('rp-tour-offers', handleTourOffers);
+    window.addEventListener('rp-tour-guides', handleTourGuides);
+    return () => {
+      window.removeEventListener('rp-tour-offers', handleTourOffers);
+      window.removeEventListener('rp-tour-guides', handleTourGuides);
+    };
   }, []);
 
   useEffect(() => {
@@ -387,6 +409,7 @@ export function ListingCard({
   const ownerGender = getOwnerGender(ownerName);
   const rastreaRef = formatRastreaReference(listing);
   const safeListingUrl = normalizeSafeListingUrl(listing.listingUrl);
+  const isPortalHidden = Boolean(requiresUpgrade || hidePortalInfo);
   const resolvedSketchUrl = sketchImageUrl || getFallbackSketch(listing.id);
   const cardTheme:
     | 'hiddenAgency'
@@ -676,7 +699,7 @@ export function ListingCard({
                     </div>
                   );
                 })()}
-                {safeListingUrl && !requiresUpgrade ? (
+                {safeListingUrl && !isPortalHidden ? (
                   <a
                     href={safeListingUrl}
                     target="_blank"
@@ -760,7 +783,7 @@ export function ListingCard({
                     <span>CHATEAR</span>
                   </button>
                 )}
-                {safeListingUrl && !requiresUpgrade ? (
+                {safeListingUrl && !isPortalHidden ? (
                   <a
                     href={safeListingUrl}
                     target="_blank"
@@ -783,7 +806,9 @@ export function ListingCard({
                     }`}
                   >
                     <span>CONTACTAR</span>
-                    {safeListingUrl && <ExternalLink className="h-3 w-3 shrink-0" aria-hidden="true" />}
+                    {safeListingUrl && !isPortalHidden && (
+                      <ExternalLink className="h-3 w-3 shrink-0" aria-hidden="true" />
+                    )}
                   </button>
                 )}
 
@@ -810,11 +835,12 @@ export function ListingCard({
               <p data-tour="listing-reference" className={`font-mono text-[10px] font-bold tabular-nums ${subtleTextClass}`}>
                 Ref: {rastreaRef}
               </p>
-              {portalLabel && safeListingUrl && !requiresUpgrade ? (
+              {portalLabel && !isPortalHidden && safeListingUrl ? (
                 <a
                   href={safeListingUrl}
                   target="_blank"
                   rel="noopener noreferrer"
+                  data-testid="listing-portal-link"
                   className={`inline-flex max-w-full items-center gap-1 truncate text-[10px] font-extrabold underline decoration-dotted underline-offset-2 ${
                     isManagedDark ? 'text-white/90 hover:text-white' : 'text-[#0073b7] hover:text-[#06143d]'
                   }`}
@@ -822,8 +848,13 @@ export function ListingCard({
                   <span className="truncate">{portalLabel}</span>
                   <ExternalLink className="h-2.5 w-2.5 shrink-0" aria-hidden="true" />
                 </a>
-              ) : portalLabel ? (
-                <p className={`truncate text-[10px] font-bold ${subtleTextClass}`}>{portalLabel}</p>
+              ) : portalLabel && !isPortalHidden ? (
+                <p
+                  data-testid="listing-portal-label"
+                  className={`truncate text-[10px] font-bold ${subtleTextClass}`}
+                >
+                  {portalLabel}
+                </p>
               ) : null}
             </div>
 
@@ -895,7 +926,10 @@ export function ListingCard({
               </div>
 
               {/* Title + Location */}
-              <h2 className={`line-clamp-2 text-[13.5px] font-extrabold leading-snug ${strongTextClass}`}>
+              <h2
+                data-tour="listing-title"
+                className={`line-clamp-2 text-[13.5px] font-extrabold leading-snug ${strongTextClass}`}
+              >
                 {cardTitle}
               </h2>
               <p className={`text-[11.5px] font-semibold ${mutedTextClass}`}>{locationLabel}</p>
@@ -1002,171 +1036,16 @@ export function ListingCard({
                 )}
               </div>
 
-              {/* Action buttons + Verifier report + Community reports + Guides toggle */}
-              <div data-tour="listing-secondary-actions" className="flex flex-wrap items-center gap-1 pt-0.5">
-                {onOpenDescription && (
-                  <button
-                    type="button"
-                    data-tour="listing-description-btn"
-                    onClick={() => onOpenDescription(listing)}
-                    className={`inline-flex h-6 items-center gap-1 rounded border px-1.5 text-[10px] font-bold transition-colors ${
-                      isManagedDark
-                        ? 'border-white/35 bg-white/10 text-white hover:bg-white/20'
-                        : 'border-[#cfd6df] bg-white text-[#0f2342] hover:border-[#0073b7] hover:text-[#0073b7]'
-                    }`}
-                  >
-                    <FileText className="h-2.5 w-2.5 shrink-0" aria-hidden="true" />
-                    <span>Descripción</span>
-                  </button>
-                )}
-                {onScheduleVisit && (
-                  <button
-                    type="button"
-                    data-tour="listing-schedule-btn"
-                    onClick={() => onScheduleVisit(listing)}
-                    className={`inline-flex h-6 items-center gap-1 rounded border px-1.5 text-[10px] font-bold transition-colors ${
-                      scheduledVisit && scheduledVisit.status !== 'cancelada'
-                        ? isManagedDark
-                          ? 'border-[#34d399]/60 bg-[#0b7a4b]/35 text-[#a7f3d0]'
-                          : 'border-[#0b7a4b]/40 bg-[#ecfdf5] text-[#065f46]'
-                        : isManagedDark
-                        ? 'border-white/35 bg-white/10 text-white hover:bg-white/20'
-                        : 'border-[#cfd6df] bg-white text-[#0f2342] hover:border-[#0b7a4b] hover:text-[#0b7a4b]'
-                    }`}
-                  >
-                    <CalendarPlus className="h-2.5 w-2.5 shrink-0" aria-hidden="true" />
-                    <span>
-                      {scheduledVisit && scheduledVisit.status !== 'cancelada'
-                        ? `${formatVisitShortDateEs(scheduledVisit.date)} ${scheduledVisit.time}`
-                        : 'Agendar visita'}
-                    </span>
-                  </button>
-                )}
-                <button
-                  type="button"
-                  data-testid="listing-history-btn"
-                  onClick={() => setShowPlaceHistoryModal(true)}
-                  className={`inline-flex h-6 items-center gap-1 rounded border px-1.5 text-[10px] font-bold transition-colors ${
-                    isManagedDark
-                      ? 'border-[#93c5fd]/45 bg-[#1e3a8a]/35 text-[#dbeafe] hover:bg-[#1e3a8a]/55'
-                      : 'border-[#bfdbfe] bg-[#eff6ff] text-[#1e40af] hover:bg-[#dbeafe]'
-                  }`}
-                >
-                  <Landmark className="h-2.5 w-2.5 shrink-0" aria-hidden="true" />
-                  <span>¿Cómo es la zona?</span>
-                </button>
-                {onVerifyListing && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      const targets = buildVerifierLaunchTargets(listing);
-                      const waBlocked = openVerifierWhatsAppTab(targets.waUrl);
-                      onVerifyListing(listing, { waBlocked, alreadyOpenedTabs: true });
-                    }}
-                    className="inline-flex h-6 items-center gap-1 rounded bg-[#0b7a4b] px-2 text-[10px] font-extrabold text-white hover:bg-[#09623d]"
-                  >
-                    <ShieldCheck className="h-2.5 w-2.5 shrink-0" aria-hidden="true" />
-                    <span>Verificar</span>
-                  </button>
-                )}
-                <button
-                  type="button"
-                  data-tour="listing-guides-toggle"
-                  onClick={() => setRowGuidesOpen((prev) => !prev)}
-                  className={`inline-flex h-6 items-center gap-1 rounded border px-1.5 text-[10px] font-bold transition-colors ${
-                    isManagedDark
-                      ? 'border-amber-300/45 bg-amber-500/20 text-amber-100 hover:bg-amber-500/30'
-                      : 'border-[#fcd34d] bg-[#fffbeb] text-[#92400e] hover:bg-[#fef3c7]'
-                  }`}
-                >
-                  <Compass className="h-2.5 w-2.5 shrink-0" aria-hidden="true" />
-                  <span>Guías ({tailoredGuides.length})</span>
-                  <ChevronDown className={`h-2.5 w-2.5 transition-transform ${rowGuidesOpen ? 'rotate-180' : ''}`} aria-hidden="true" />
-                </button>
-              </div>
-
-              {/* Verifier report before Community reports */}
-              <div className="flex flex-wrap items-center gap-1">
-                {verification ? (
-                  canViewVerificationProof ? (
-                    <button
-                      type="button"
-                      data-tour="listing-report-btn"
-                      data-testid="listing-verifier-report-btn"
-                      onClick={() => onOpenVerificationProof?.(listing, verification)}
-                      className={`inline-flex h-6 items-center gap-1 rounded px-2 text-[10px] font-extrabold transition-colors ${
-                        isManagedDark
-                          ? 'bg-white text-[#06143d] hover:bg-slate-100'
-                          : 'bg-[#0b7a4b] text-white hover:bg-[#09623d]'
-                      }`}
-                    >
-                      <FileText className="h-2.5 w-2.5 shrink-0" aria-hidden="true" />
-                      <span>Informe del Verificador</span>
-                    </button>
-                  ) : (
-                    <button
-                      type="button"
-                      data-tour="listing-report-btn"
-                      data-testid="listing-verifier-report-btn"
-                      onClick={() => (onLockedVerificationClick || onOpenContact)(listing)}
-                      className={`inline-flex h-6 items-center gap-1 rounded border px-2 text-[10px] font-bold transition-colors ${
-                        isManagedDark
-                          ? 'border-white/40 bg-white/15 text-white hover:bg-white/25'
-                          : 'border-[#0b7a4b]/40 bg-[#ecfdf5] text-[#065f46] hover:bg-[#d1fae5]'
-                      }`}
-                    >
-                      <Lock className="h-2.5 w-2.5 shrink-0" aria-hidden="true" />
-                      <span>Informe del Verificador</span>
-                    </button>
-                  )
-                ) : (
-                  <button
-                    type="button"
-                    data-tour="listing-report-btn"
-                    data-testid="listing-verifier-report-btn"
-                    disabled
-                    title="Todavía no hay informe del verificador para este anuncio"
-                    className={`inline-flex h-6 cursor-not-allowed items-center gap-1 rounded border px-2 text-[10px] font-bold opacity-70 ${
-                      isManagedDark
-                        ? 'border-white/20 bg-white/5 text-white/70'
-                        : 'border-[#dce3ec] bg-[#f8fafc] text-[#64748b]'
-                    }`}
-                  >
-                    <FileText className="h-2.5 w-2.5 shrink-0" aria-hidden="true" />
-                    <span>Informe del Verificador</span>
-                  </button>
-                )}
-
-                {onOpenCommunityReports && (
-                  <button
-                    type="button"
-                    data-testid="listing-community-reports-btn"
-                    onClick={() => onOpenCommunityReports(listing)}
-                    className={`inline-flex h-6 items-center gap-1 rounded border px-2 text-[10px] font-bold whitespace-nowrap transition-colors ${
-                      communitySummary?.statusFlag === 'under_review'
-                        ? 'border-rose-300 bg-rose-50 text-rose-800 hover:bg-rose-100'
-                        : communitySummary?.statusFlag === 'warning'
-                        ? 'border-amber-300 bg-amber-50 text-amber-900 hover:bg-amber-100'
-                        : isManagedDark
-                        ? 'border-white/30 bg-white/10 text-white hover:bg-white/20'
-                        : 'border-[#dce3ec] bg-[#f8fafc] text-[#475569] hover:border-[#0f2342] hover:text-[#06143d]'
-                    }`}
-                  >
-                    <Users className="h-2.5 w-2.5 shrink-0" aria-hidden="true" />
-                    <span className="tabular-nums">
-                      {communitySummary && communitySummary.totalActive48h > 0
-                        ? `Reportes (${communitySummary.totalActive48h})`
-                        : 'Sin reportes'}
-                    </span>
-                  </button>
-                )}
-              </div>
             </div>
 
             {/* COL 4: Price, Availability, Messages toggle, Fav/Help */}
             <div className="flex flex-row items-center justify-between gap-2 @[700px]:flex-col @[700px]:items-stretch @[700px]:justify-start @[700px]:gap-1.5">
               <div className="min-w-0">
-                <div className="flex flex-wrap items-baseline gap-1" title={priceTooltip}>
+                <div
+                  data-tour="listing-price-row"
+                  className="flex flex-wrap items-baseline gap-1"
+                  title={priceTooltip}
+                >
                   <span className={`text-[18px] font-extrabold leading-none tracking-tight tabular-nums ${priceColorClass}`}>
                     {listing.price.toLocaleString('es-ES')} €
                   </span>
@@ -1176,6 +1055,7 @@ export function ListingCard({
                 </div>
                 {priceComparison && (
                   <span
+                    data-tour="listing-price-percent"
                     className={`mt-1 inline-flex items-center gap-0.5 rounded border px-1.5 py-0.5 text-[10px] font-extrabold tabular-nums ${priceBadgeClass}`}
                   >
                     {priceComparison.direction === 'expensive' && (
@@ -1358,8 +1238,215 @@ export function ListingCard({
             </div>
           </div>
 
-          {/* Alerts / Verification summary / Notes strip */}
-          {(verification || communitySummary?.statusFlag === 'warning' || communitySummary?.statusFlag === 'under_review' || contactedAt || note) && (
+          {/* Full-width action bar + NOTAS box */}
+          <div
+            data-testid="listing-row-actions-bar"
+            data-tour="listing-row-actions-bar"
+            className={`grid grid-cols-1 gap-2 border-t pt-2 @[700px]:grid-cols-[minmax(0,1fr)_152px] @[700px]:items-end @[700px]:gap-2 ${
+              isManagedDark ? 'border-white/20' : 'border-[#e2e8f0]'
+            }`}
+          >
+            <div
+              data-tour="listing-secondary-actions"
+              className="flex flex-wrap items-center gap-1"
+            >
+              {onOpenDescription && (
+                <button
+                  type="button"
+                  data-tour="listing-description-btn"
+                  onClick={() => onOpenDescription(listing)}
+                  className={`inline-flex h-7 items-center gap-1 rounded border px-1.5 text-[9.5px] font-bold tracking-tight whitespace-nowrap transition-colors ${
+                    isManagedDark
+                      ? 'border-white/35 bg-white/10 text-white hover:bg-white/20'
+                      : 'border-[#cfd6df] bg-white text-[#0f2342] hover:border-[#0073b7] hover:text-[#0073b7]'
+                  }`}
+                >
+                  <FileText className="h-2.5 w-2.5 shrink-0" aria-hidden="true" />
+                  <span>Descripción</span>
+                </button>
+              )}
+              {onScheduleVisit && (
+                <button
+                  type="button"
+                  data-tour="listing-schedule-btn"
+                  onClick={() => onScheduleVisit(listing)}
+                  className={`inline-flex h-7 items-center gap-1 rounded border px-1.5 text-[9.5px] font-bold tracking-tight whitespace-nowrap transition-colors ${
+                    scheduledVisit && scheduledVisit.status !== 'cancelada'
+                      ? isManagedDark
+                        ? 'border-[#34d399]/60 bg-[#0b7a4b]/35 text-[#a7f3d0]'
+                        : 'border-[#0b7a4b]/40 bg-[#ecfdf5] text-[#065f46]'
+                      : isManagedDark
+                      ? 'border-white/35 bg-white/10 text-white hover:bg-white/20'
+                      : 'border-[#cfd6df] bg-white text-[#0f2342] hover:border-[#0b7a4b] hover:text-[#0b7a4b]'
+                  }`}
+                >
+                  <CalendarPlus className="h-2.5 w-2.5 shrink-0" aria-hidden="true" />
+                  <span>
+                    {scheduledVisit && scheduledVisit.status !== 'cancelada'
+                      ? `${formatVisitShortDateEs(scheduledVisit.date)} ${scheduledVisit.time}`
+                      : 'Agendar visita'}
+                  </span>
+                </button>
+              )}
+              <button
+                type="button"
+                data-tour="listing-zone-btn"
+                data-testid="listing-history-btn"
+                onClick={() => setShowPlaceHistoryModal(true)}
+                className={`inline-flex h-7 items-center gap-1 rounded border px-1.5 text-[9.5px] font-bold tracking-tight whitespace-nowrap transition-colors ${
+                  isManagedDark
+                    ? 'border-[#93c5fd]/45 bg-[#1e3a8a]/35 text-[#dbeafe] hover:bg-[#1e3a8a]/55'
+                    : 'border-[#bfdbfe] bg-[#eff6ff] text-[#1e40af] hover:bg-[#dbeafe]'
+                }`}
+              >
+                <Landmark className="h-2.5 w-2.5 shrink-0" aria-hidden="true" />
+                <span>¿Cómo es la zona?</span>
+              </button>
+              {onVerifyListing && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    const targets = buildVerifierLaunchTargets(listing);
+                    const waBlocked = openVerifierWhatsAppTab(targets.waUrl);
+                    onVerifyListing(listing, { waBlocked, alreadyOpenedTabs: true });
+                  }}
+                  className="inline-flex h-7 items-center gap-1 rounded bg-[#0b7a4b] px-2 text-[9.5px] font-extrabold tracking-tight whitespace-nowrap text-white hover:bg-[#09623d]"
+                >
+                  <ShieldCheck className="h-2.5 w-2.5 shrink-0" aria-hidden="true" />
+                  <span>Verificar</span>
+                </button>
+              )}
+              <button
+                type="button"
+                data-tour="listing-guides-toggle"
+                onClick={() => setRowGuidesOpen((prev) => !prev)}
+                className={`inline-flex h-7 items-center gap-1 rounded border px-1.5 text-[9.5px] font-bold tracking-tight whitespace-nowrap transition-colors ${
+                  isManagedDark
+                    ? 'border-amber-300/45 bg-amber-500/20 text-amber-100 hover:bg-amber-500/30'
+                    : 'border-[#fcd34d] bg-[#fffbeb] text-[#92400e] hover:bg-[#fef3c7]'
+                }`}
+              >
+                <Compass className="h-2.5 w-2.5 shrink-0" aria-hidden="true" />
+                <span>Guías ({tailoredGuides.length})</span>
+                <ChevronDown className={`h-2.5 w-2.5 transition-transform ${rowGuidesOpen ? 'rotate-180' : ''}`} aria-hidden="true" />
+              </button>
+              {verification ? (
+                canViewVerificationProof ? (
+                  <button
+                    type="button"
+                    data-tour="listing-report-btn"
+                    data-testid="listing-verifier-report-btn"
+                    onClick={() => onOpenVerificationProof?.(listing, verification)}
+                    className={`inline-flex h-7 items-center gap-1 rounded px-1.5 text-[9.5px] font-extrabold tracking-tight whitespace-nowrap transition-colors ${
+                      isManagedDark
+                        ? 'bg-white text-[#06143d] hover:bg-slate-100'
+                        : 'bg-[#0b7a4b] text-white hover:bg-[#09623d]'
+                    }`}
+                  >
+                    <FileText className="h-2.5 w-2.5 shrink-0" aria-hidden="true" />
+                    <span>Informe del Verificador</span>
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    data-tour="listing-report-btn"
+                    data-testid="listing-verifier-report-btn"
+                    onClick={() => (onLockedVerificationClick || onOpenContact)(listing)}
+                    className={`inline-flex h-7 items-center gap-1 rounded border px-1.5 text-[9.5px] font-bold tracking-tight whitespace-nowrap transition-colors ${
+                      isManagedDark
+                        ? 'border-white/40 bg-white/15 text-white hover:bg-white/25'
+                        : 'border-[#0b7a4b]/40 bg-[#ecfdf5] text-[#065f46] hover:bg-[#d1fae5]'
+                    }`}
+                  >
+                    <Lock className="h-2.5 w-2.5 shrink-0" aria-hidden="true" />
+                    <span>Informe del Verificador</span>
+                  </button>
+                )
+              ) : (
+                <button
+                  type="button"
+                  data-tour="listing-report-btn"
+                  data-testid="listing-verifier-report-btn"
+                  disabled
+                  title="Todavía no hay informe del verificador para este anuncio"
+                  className={`inline-flex h-7 cursor-not-allowed items-center gap-1 rounded border px-1.5 text-[9.5px] font-bold tracking-tight whitespace-nowrap opacity-70 ${
+                    isManagedDark
+                      ? 'border-white/20 bg-white/5 text-white/70'
+                      : 'border-[#dce3ec] bg-[#f8fafc] text-[#64748b]'
+                  }`}
+                >
+                  <FileText className="h-2.5 w-2.5 shrink-0" aria-hidden="true" />
+                  <span>Informe del Verificador</span>
+                </button>
+              )}
+              {onOpenCommunityReports && (
+                <button
+                  type="button"
+                  data-tour="listing-community-reports-btn"
+                  data-testid="listing-community-reports-btn"
+                  onClick={() => onOpenCommunityReports(listing)}
+                  className={`inline-flex h-7 items-center gap-1 rounded border px-1.5 text-[9.5px] font-bold tracking-tight whitespace-nowrap transition-colors ${
+                    communitySummary?.statusFlag === 'under_review'
+                      ? 'border-rose-300 bg-rose-50 text-rose-800 hover:bg-rose-100'
+                      : communitySummary?.statusFlag === 'warning'
+                      ? 'border-amber-300 bg-amber-50 text-amber-900 hover:bg-amber-100'
+                      : isManagedDark
+                      ? 'border-white/30 bg-white/10 text-white hover:bg-white/20'
+                      : 'border-[#dce3ec] bg-[#f8fafc] text-[#475569] hover:border-[#0f2342] hover:text-[#06143d]'
+                  }`}
+                >
+                  <Users className="h-2.5 w-2.5 shrink-0" aria-hidden="true" />
+                  <span className="tabular-nums">
+                    {communitySummary && communitySummary.totalActive48h > 0
+                      ? `Reportes (${communitySummary.totalActive48h})`
+                      : 'Sin reportes'}
+                  </span>
+                </button>
+              )}
+            </div>
+
+            <div data-tour="listing-row-notes" className="min-w-0">
+              <label
+                htmlFor={`listing-note-${listing.id}`}
+                className={`mb-1 block text-[10px] font-extrabold tracking-wide uppercase ${
+                  isManagedDark ? 'text-white/90' : 'text-[#0f2342]'
+                }`}
+              >
+                Notas
+              </label>
+              <textarea
+                id={`listing-note-${listing.id}`}
+                data-testid="listing-row-notes"
+                rows={1}
+                value={rowNoteDraft}
+                maxLength={500}
+                placeholder="Añade una nota..."
+                onChange={(e) => setRowNoteDraft(e.target.value)}
+                onBlur={() => {
+                  if (!onSaveNote) return;
+                  const trimmed = rowNoteDraft.trim();
+                  if (trimmed === (note || '').trim()) return;
+                  const saved = onSaveNote(listing.id, trimmed);
+                  if (saved === false) {
+                    setRowNoteDraft(note || '');
+                  }
+                }}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
+                    e.currentTarget.blur();
+                  }
+                }}
+                className={`block h-[38px] w-full resize-none rounded-md border px-2 py-1 text-[11px] leading-snug transition-colors outline-none ${
+                  isManagedDark
+                    ? 'border-white/35 bg-white/10 text-white placeholder:text-white/55 focus:border-white/70'
+                    : 'border-[#cbd5e1] bg-white text-[#0f2342] placeholder:text-[#94a3b8] focus:border-[#0073b7]'
+                }`}
+              />
+            </div>
+          </div>
+
+          {/* Alerts / Verification summary strip */}
+          {(verification || communitySummary?.statusFlag === 'warning' || communitySummary?.statusFlag === 'under_review' || contactedAt || (!onSaveNote && note)) && (
             <div className="flex flex-wrap items-center gap-2 border-t border-current/15 pt-2 text-[11px]">
               {verification && (
                 <span className="inline-flex items-center gap-1 font-extrabold">
@@ -1382,7 +1469,7 @@ export function ListingCard({
                   Contactado el {new Date(contactedAt).toLocaleDateString('es-ES')}
                 </span>
               )}
-              {note && <span className={mutedTextClass}>Nota: {note}</span>}
+              {!onSaveNote && note && <span className={mutedTextClass}>Nota: {note}</span>}
             </div>
           )}
 
@@ -1947,6 +2034,7 @@ export function ListingCard({
                   )}
                   <button
                     type="button"
+                    data-tour="listing-zone-btn"
                     data-testid="listing-history-btn"
                     onClick={() => setShowPlaceHistoryModal(true)}
                     className={`${sharedBtnBase} ${
@@ -2067,7 +2155,7 @@ export function ListingCard({
                 </div>
                 <div className="pointer-events-none absolute inset-x-0 bottom-0 h-20 bg-gradient-to-t from-white/95 via-white/75 to-transparent" />
                 <div className="absolute inset-x-0 bottom-0 z-10 flex flex-col items-center p-2.5">
-                  {safeListingUrl && !requiresUpgrade ? (
+                  {safeListingUrl && !isPortalHidden ? (
                     <a
                       href={safeListingUrl}
                       target="_blank"
@@ -2086,7 +2174,7 @@ export function ListingCard({
                     >
                       <Images className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                       <span>VER FOTOS REALES DEL ANUNCIO ORIGINAL</span>
-                      {safeListingUrl && (
+                      {safeListingUrl && !isPortalHidden && (
                         <ExternalLink className="h-3 w-3 shrink-0" aria-hidden="true" />
                       )}
                     </button>
@@ -2169,7 +2257,7 @@ export function ListingCard({
                   · por <strong>{verification.verifierName}</strong>
                 </span>
               )}
-              {verification.portalRef && (
+              {verification.portalRef && !isPortalHidden && (
                 <span className="font-mono text-[11px] opacity-85">
                   · Ref. portal: {verification.portalRef}
                 </span>
@@ -2376,7 +2464,7 @@ export function ListingCard({
                 onOpenWhatsApp ? 'grid-cols-2' : 'grid-cols-1'
               }`}
             >
-              {safeListingUrl && !requiresUpgrade ? (
+              {safeListingUrl && !isPortalHidden ? (
                 <a
                   href={safeListingUrl}
                   target="_blank"
@@ -2399,7 +2487,7 @@ export function ListingCard({
                   }`}
                 >
                   <span className="truncate">CONTACTAR</span>
-                  {safeListingUrl && (
+                  {safeListingUrl && !isPortalHidden && (
                     <ExternalLink className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                   )}
                 </button>
@@ -2620,6 +2708,7 @@ export function ListingCard({
                   {onOpenCommunityReports && (
                     <button
                       type="button"
+                      data-tour="listing-community-reports-btn"
                       data-testid="listing-community-reports-btn"
                       onClick={() => onOpenCommunityReports(listing)}
                       className={`inline-flex h-7 shrink-0 items-center gap-1 rounded-md border px-2 text-[10.5px] font-bold whitespace-nowrap transition-colors @[420px]:px-2.5 @[420px]:text-[11px] ${

@@ -11,6 +11,7 @@ import {
   HelpCircle,
   Home,
   LayoutGrid,
+  LayoutList,
   Pause,
   Play,
   Search,
@@ -67,6 +68,7 @@ export interface GuidedToursViewProps {
   unlockCredits?: number;
   creditsEnabled?: boolean;
   prices?: Partial<TourPrices>;
+  listLayout?: 'list' | 'list2' | 'map';
   onBackToSearch: () => void;
   onLaunchTour: (section: TourId, fullMode?: boolean, stepIndex?: number) => void;
   onOpenAppFaq: () => void;
@@ -77,6 +79,7 @@ const TOUR_ICON_META: Record<
   { Icon: typeof Compass; iconBgClass: string }
 > = {
   filtros: { Icon: SlidersHorizontal, iconBgClass: 'bg-[#0f2342] text-white' },
+  listados: { Icon: LayoutList, iconBgClass: 'bg-[#0284c7] text-white' },
   anuncio: { Icon: Home, iconBgClass: 'bg-[#ff4d36] text-white' },
   agenda: { Icon: CalendarPlus, iconBgClass: 'bg-[#0f766e] text-white' },
   tienda: { Icon: ShoppingBag, iconBgClass: 'bg-[#b45309] text-white' },
@@ -99,6 +102,7 @@ export function GuidedToursView({
   unlockCredits = 0,
   creditsEnabled = false,
   prices,
+  listLayout = 'list',
   onBackToSearch,
   onLaunchTour,
   onOpenAppFaq,
@@ -150,6 +154,7 @@ export function GuidedToursView({
       freeWelcomeAvailable,
       stripeMode,
       prices,
+      listLayout,
     }),
     [
       plan,
@@ -162,6 +167,7 @@ export function GuidedToursView({
       freeWelcomeAvailable,
       stripeMode,
       prices,
+      listLayout,
     ]
   );
 

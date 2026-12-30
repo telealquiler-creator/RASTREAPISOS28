@@ -66,6 +66,7 @@ export const DEFAULT_FILTERS: FilterState = {
   onlyOwnerReplies: false,
   ownerRepeatFilter: 'all',
   photoFilter: 'all',
+  portals: [],
 };
 
 function normalizeFilters(raw: unknown): FilterState {
@@ -123,6 +124,7 @@ function normalizeFilters(raw: unknown): FilterState {
       f.photoFilter === 'with' || f.photoFilter === 'without'
         ? f.photoFilter
         : 'all',
+    portals: toArray(f.portals, undefined),
   };
 }
 
