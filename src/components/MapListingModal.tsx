@@ -53,6 +53,7 @@ interface MapListingModalProps {
   isRented: boolean;
   ownerAdsCount: number;
   requiresUpgrade: boolean;
+  hidePortalInfo?: boolean;
   showBuyButton: boolean;
   isUnlockedIndividually: boolean;
   isInCart: boolean;
@@ -94,6 +95,7 @@ export function MapListingModal({
   isRented,
   ownerAdsCount,
   requiresUpgrade,
+  hidePortalInfo = false,
   showBuyButton,
   isUnlockedIndividually,
   isInCart,
@@ -129,6 +131,7 @@ export function MapListingModal({
   const title = generateListingTitle(listing);
   const ownerName = getOwnerDisplayName(listing.advertiserName);
   const safeUrl = normalizeSafeListingUrl(listing.listingUrl);
+  const isPortalHidden = Boolean(requiresUpgrade || hidePortalInfo);
   const resolvedSketchUrl = sketchImageUrl || getFallbackSketch(listing.id);
   const daysAgo = getDaysAgoFromDate(listing.publishedDate) ?? listing.daysAgo;
   const availabilityPercent = getEstimatedAvailabilityPercent(daysAgo);
@@ -397,7 +400,7 @@ export function MapListingModal({
                 alt={`Ilustración orientativa de ${listing.type.toLowerCase()} en ${listing.neighborhood || listing.city}`}
                 className={`h-full w-full object-cover ${sketchFlipped ? '-scale-x-100' : ''}`}
               />
-              {safeUrl && !requiresUpgrade ? (
+              {safeUrl && !isPortalHidden ? (
                 <a
                   href={safeUrl}
                   target="_blank"
@@ -520,7 +523,7 @@ export function MapListingModal({
 
           {/* Row 4: Primary Contact Actions */}
           <div className="grid grid-cols-2 gap-2">
-            {safeUrl && !requiresUpgrade ? (
+            {safeUrl && !isPortalHidden ? (
               <a
                 href={safeUrl}
                 target="_blank"

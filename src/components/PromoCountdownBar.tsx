@@ -1,9 +1,19 @@
+import { useEffect, useMemo, useState } from 'react';
 import { Clock, Tag } from 'lucide-react';
 import { formatCountdown, type PromoOfferState } from '../lib/promoOffer';
 
 interface PromoCountdownBarProps {
   offer: PromoOfferState;
   onUpgradeClick: () => void;
+}
+
+interface PromoSlide {
+  id: string;
+  text: string;
+  mobileSubtext: string;
+  colorClass: string;
+  flashColorClass: string;
+  sizeClass: string;
 }
 
 function formatMobileCountdown(remainingMs: number): string {
@@ -15,36 +25,120 @@ function formatMobileCountdown(remainingMs: number): string {
   return `${pad(hours)}H ${pad(minutes)}M ${pad(seconds)}S`;
 }
 
+function buildPromoSlides(offer: PromoOfferState): PromoSlide[] {
+  const isFlash = offer.stage === 'flash_10';
+  return [
+    {
+      id: 'pass-1d',
+      text: '¡Ahora por 3 € accede a todos los contactos 1 día!',
+      mobileSubtext: 'Pago único · Acceso inmediato',
+      colorClass: 'text-[#fde047]',
+      flashColorClass: 'text-[#fef08a]',
+      sizeClass: 'text-[12.5px] sm:text-[13px] lg:text-[15.5px]',
+    },
+    {
+      id: 'timed-offer',
+      text: isFlash
+        ? `¡Oferta de hoy: ${offer.regularPrice} € → ${offer.price} € (ahorras ${offer.savings} €)!`
+        : `Oferta especial 50 %: ${offer.regularPrice} € → ${offer.price} € (ahorras ${offer.savings} €) · 24 h`,
+      mobileSubtext: `Antes ${offer.regularPrice} € · Ahorras ${offer.savings} €`,
+      colorClass: 'text-[#4ade80]',
+      flashColorClass: 'text-white',
+      sizeClass: 'text-[11.5px] sm:text-[12px] lg:text-[13.5px]',
+    },
+    {
+      id: 'pass-7d',
+      text: '¡Ahora por 5 € accede a todos los contactos 7 días!',
+      mobileSubtext: 'Pago único · Sin renovaciones',
+      colorClass: 'text-[#7dd3fc]',
+      flashColorClass: 'text-[#cffafe]',
+      sizeClass: 'text-[12.5px] sm:text-[13px] lg:text-[15.5px]',
+    },
+    {
+      id: 'pass-15d',
+      text: '¡Ahora por 7 € accede a todos los contactos 15 días!',
+      mobileSubtext: 'Ideal para comparar y visitar',
+      colorClass: 'text-[#f9a8d4]',
+      flashColorClass: 'text-[#ffedd5]',
+      sizeClass: 'text-[12.5px] sm:text-[13px] lg:text-[15.5px]',
+    },
+    {
+      id: 'pass-30d',
+      text: '¡Ahora por 9 € accede a todos los contactos 30 días!',
+      mobileSubtext: 'Un mes completo directo con dueños',
+      colorClass: 'text-[#5eead4]',
+      flashColorClass: 'text-[#fef9c3]',
+      sizeClass: 'text-[12.5px] sm:text-[13px] lg:text-[15.5px]',
+    },
+    {
+      id: 'pass-60d',
+      text: '¡Mejor valor! Por 10 € accede a todos los contactos 60 días',
+      mobileSubtext: '2 meses · Pago único sin comisiones',
+      colorClass: 'text-[#fdba74]',
+      flashColorClass: 'text-[#fef08a]',
+      sizeClass: 'text-[11.5px] sm:text-[12px] lg:text-[14px]',
+    },
+    {
+      id: 'no-agency',
+      text: '¡Sin comisiones ni agencias! Habla directo por WhatsApp',
+      mobileSubtext: 'Teléfonos y fotos reales al instante',
+      colorClass: 'text-[#d8b4fe]',
+      flashColorClass: 'text-white',
+      sizeClass: 'text-[12px] sm:text-[12.5px] lg:text-[14.5px]',
+    },
+  ];
+}
+
 export function PromoCountdownBar({
   offer,
   onUpgradeClick,
 }: PromoCountdownBarProps) {
+  const isFlash = offer.stage === 'flash_10';
+  const slides = useMemo(() => buildPromoSlides(offer), [offer]);
+  const [slideIdx, setSlideIdx] = useState(0);
+
+  useEffect(() => {
+    if (offer.stage === 'regular_50') return;
+    const timer = window.setInterval(() => {
+      setSlideIdx((prev) => (prev + 1) % slides.length);
+    }, 4500);
+    return () => window.clearInterval(timer);
+  }, [offer.stage, slides.length]);
+
   if (offer.stage === 'regular_50') return null;
 
-  const isFlash = offer.stage === 'flash_10';
+  const activeSlide = slides[slideIdx % slides.length];
   const countdownText = formatCountdown(offer.remainingMs, !isFlash);
   const mobileCountdownText = formatMobileCountdown(offer.remainingMs);
+  const phraseColor = isFlash
+    ? activeSlide.flashColorClass
+    : activeSlide.colorClass;
 
   return (
     <div
       role="region"
       aria-label="Oferta por tiempo limitado"
+      data-testid="promo-countdown-bar"
       className={`border-b ${
         isFlash
           ? 'border-[#a62617] bg-[#c83220] text-white'
           : 'border-[#162a52] bg-[#06143d] text-white'
       }`}
     >
-      {/* Mobile stacked centered layout matching user mockup */}
-      <div className="flex flex-col items-center gap-2 px-4 py-3 text-center sm:hidden">
-        <p className="text-[13px] font-semibold tracking-wide text-white/95 uppercase">
-          {isFlash
-            ? `¡OFERTA DE HOY! ¡AHORRA ${offer.savings} €!`
-            : '¡OFERTA ESPECIAL! ¡DESCUENTO DEL 50%!'}
-        </p>
+      {/* Mobile stacked centered layout with fixed height slot */}
+      <div className="flex flex-col items-center gap-1.5 px-3 py-2.5 text-center sm:hidden">
+        <div className="flex min-h-[2.4rem] w-full items-center justify-center">
+          <p
+            key={activeSlide.id}
+            data-testid="promo-bar-phrase-mobile"
+            className={`leading-tight font-extrabold tracking-tight transition-colors duration-300 ${phraseColor} ${activeSlide.sizeClass}`}
+          >
+            {activeSlide.text}
+          </p>
+        </div>
 
-        <p className="text-sm font-extrabold tracking-wide text-white uppercase tabular-nums">
-          ANTES {offer.regularPrice}€.
+        <p className="text-[11px] font-semibold tracking-wide text-white/90 uppercase tabular-nums">
+          {activeSlide.mobileSubtext}
         </p>
 
         <div className="flex items-center justify-center gap-2.5 pt-0.5">
@@ -61,19 +155,20 @@ export function PromoCountdownBar({
           </span>
           <button
             type="button"
+            data-testid="promo-bar-cta-mobile"
             onClick={onUpgradeClick}
-            className={`h-10 shrink-0 whitespace-nowrap rounded-xl px-6 text-[15px] font-extrabold transition-colors ${
+            className={`h-10 w-[138px] shrink-0 whitespace-nowrap rounded-xl px-5 text-[14px] font-extrabold tracking-wide uppercase transition-colors ${
               isFlash
                 ? 'bg-white text-[#c83220] hover:bg-[#fff4f2]'
                 : 'bg-[#16a34a] text-white hover:bg-[#15803d]'
             }`}
           >
-            Contratar por {offer.price} €
+            Contratar
           </button>
         </div>
 
         <p
-          className={`pt-0.5 text-[12px] font-extrabold tracking-wider uppercase tabular-nums ${
+          className={`pt-0.5 text-[11.5px] font-extrabold tracking-wider uppercase tabular-nums ${
             isFlash ? 'text-[#fde047]' : 'text-white'
           }`}
         >
@@ -81,45 +176,34 @@ export function PromoCountdownBar({
         </p>
       </div>
 
-      {/* Desktop horizontal layout */}
-      <div className="mx-auto hidden max-w-6xl items-center justify-between gap-2.5 px-5 py-2.5 sm:flex">
-        <div className="flex min-w-0 flex-1 items-center gap-2.5">
-          <span
-            className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-lg ${
-              isFlash ? 'bg-white/20 text-white' : 'bg-[#16a34a]/20 text-[#4ade80]'
-            }`}
+      {/* Desktop horizontal layout — centered rotating phrase, anchored timer & CONTRATAR */}
+      <div className="mx-auto hidden h-[52px] max-w-6xl items-center gap-3 px-5 sm:flex">
+        <span
+          className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-lg ${
+            isFlash ? 'bg-white/20 text-white' : 'bg-[#16a34a]/20 text-[#4ade80]'
+          }`}
+        >
+          {isFlash ? (
+            <Clock className="h-4 w-4" aria-hidden="true" />
+          ) : (
+            <Tag className="h-4 w-4" aria-hidden="true" />
+          )}
+        </span>
+
+        <div className="flex min-w-0 flex-1 items-center justify-center overflow-hidden px-2 text-center">
+          <p
+            key={activeSlide.id}
+            data-testid="promo-bar-phrase"
+            className={`line-clamp-2 w-full text-center leading-tight font-extrabold tracking-tight transition-colors duration-300 ${phraseColor} ${activeSlide.sizeClass}`}
           >
-            {isFlash ? (
-              <Clock className="h-4 w-4" aria-hidden="true" />
-            ) : (
-              <Tag className="h-4 w-4" aria-hidden="true" />
-            )}
-          </span>
-          <div className="min-w-0">
-            {isFlash ? (
-              <p className="text-[13px] leading-tight font-extrabold">
-                ¡Aprovecha la oferta de hoy y ahorra todavía más dinero si cabe!{' '}
-                <span className="whitespace-nowrap text-[#fde047]">
-                  (50 € → 10 € · ahorras 40 €)
-                </span>
-              </p>
-            ) : (
-              <p className="text-[13px] leading-tight font-extrabold">
-                Oferta especial 50 % de descuento:{' '}
-                <span className="whitespace-nowrap text-[#4ade80]">
-                  50 € → 25 € (ahorras 25 €)
-                </span>{' '}
-                <span className="font-semibold text-white/80">
-                  · válida durante 24 h
-                </span>
-              </p>
-            )}
-          </div>
+            {activeSlide.text}
+          </p>
         </div>
 
-        <div className="flex shrink-0 items-center gap-2.5">
+        <div className="flex w-[280px] shrink-0 items-center justify-end gap-2.5">
           <div
-            className={`flex items-center gap-1.5 rounded-lg px-2.5 py-1 font-mono text-sm font-extrabold tracking-wider tabular-nums ${
+            data-testid="promo-bar-countdown"
+            className={`flex h-8 w-[158px] shrink-0 items-center justify-center gap-1.5 rounded-lg px-2.5 font-mono text-sm font-extrabold tracking-wider tabular-nums ${
               isFlash
                 ? 'bg-[#06143d]/85 text-[#fde047]'
                 : 'bg-white/10 text-[#4ade80]'
@@ -133,14 +217,15 @@ export function PromoCountdownBar({
 
           <button
             type="button"
+            data-testid="promo-bar-cta"
             onClick={onUpgradeClick}
-            className={`h-8 shrink-0 whitespace-nowrap rounded-lg px-3 text-xs font-extrabold transition-colors ${
+            className={`h-8 w-[112px] shrink-0 whitespace-nowrap rounded-lg px-3 text-xs font-extrabold tracking-wide uppercase transition-colors ${
               isFlash
                 ? 'bg-white text-[#c83220] hover:bg-[#fff4f2]'
                 : 'bg-[#16a34a] text-white hover:bg-[#15803d]'
             }`}
           >
-            Contratar por {offer.price} €
+            Contratar
           </button>
         </div>
       </div>

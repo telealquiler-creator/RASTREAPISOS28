@@ -55,6 +55,7 @@ import { AccessPassProductId } from '../lib/store';
 import {
   PriceTone,
   formatRastreaReference,
+  getListingPortalDisplayLabel,
   getOwnerDisplayName,
   getPriceComparisonInfo,
   getPriceTone,
@@ -546,15 +547,7 @@ export function ListingCard({
     }
   };
 
-  const portalLabel = (() => {
-    if (!safeListingUrl) return '';
-    try {
-      const host = new URL(safeListingUrl).hostname.replace(/^www\./i, '');
-      return host.toUpperCase();
-    } catch {
-      return '';
-    }
-  })();
+  const portalLabel = getListingPortalDisplayLabel(listing);
 
   const rankedPreviews =
     layoutVariant === 'compact-row'

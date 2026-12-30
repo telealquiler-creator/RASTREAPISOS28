@@ -9,8 +9,14 @@ import {
   calculateCategoryPriceStats,
   formatListingPrice,
   formatRastreaReference,
+  getListingAreaRangeLabel,
+  getListingBathroomsLabel,
+  getListingElevatorLabel,
+  getListingFeatureLabels,
   getListingOperationLabel,
+  getListingPortalDisplayLabel,
   getListingPortals,
+  getListingRoomsLabel,
   getListingSubTypeLabel,
   getOwnerDisplayName,
   getPriceTone,
@@ -402,4 +408,75 @@ test('getListingPortals extracts canonical portal names from portal field and li
     ['Miportalcustom']
   );
   assert.deepEqual(getListingPortals({ portal: 'Portal' }), []);
+  assert.deepEqual(
+    getListingPortals({
+      portal: 'ES',
+      listingUrl: 'https://es.wallapop.com/item/piso-en-valencia-12345',
+    }),
+    ['Wallapop']
+  );
+  assert.equal(
+    getListingPortalDisplayLabel({
+      portal: 'ES',
+      listingUrl: 'https://es.wallapop.com/item/piso-en-valencia-12345',
+    }),
+    'WALLAPOP'
+  );
+  assert.deepEqual(
+    getListingPortals({
+      listingUrl: 'https://es.otrositio.es/anuncio/99',
+    }),
+    ['Otrositio']
+  );
+  assert.equal(
+    getListingPortalDisplayLabel({
+      listingUrl: 'https://www.idealista.com/inmueble/123/',
+    }),
+    'IDEALISTA'
+  );
 });
+
+test('attribute filter helpers classify rooms, bathrooms, elevator, area, and features accurately', () => {
+  assert.equal(getListingRoomsLabel(0), 'Sin especificar');
+  assert.equal(getListingRoomsLabel(1), '1 habitación');
+  assert.equal(getListingRoomsLabel(3), '3 habitaciones');
+  assert.equal(getListingRoomsLabel(6), '5 o más');
+
+  assert.equal(getListingBathroomsLabel(0), 'Sin especificar');
+  assert.equal(getListingBathroomsLabel(1), '1 baño');
+  assert.equal(getListingBathroomsLabel(2), '2 baños');
+  assert.equal(getListingBathroomsLabel(5), '4 o más');
+
+  assert.equal(getListingElevatorLabel(true), 'Con ascensor');
+  assert.equal(getListingElevatorLabel(false), 'Sin ascensor');
+
+  assert.equal(getListingAreaRangeLabel(0), 'Sin especificar');
+  assert.equal(getListingAreaRangeLabel(35), 'Hasta 40 m²');
+  assert.equal(getListingAreaRangeLabel(60), '41 – 60 m²');
+  assert.equal(getListingAreaRangeLabel(75), '61 – 80 m²');
+  assert.equal(getListingAreaRangeLabel(100), '81 – 100 m²');
+  assert.equal(getListingAreaRangeLabel(130), '101 – 150 m²');
+  assert.equal(getListingAreaRangeLabel(220), 'Más de 150 m²');
+
+  assert.deepEqual(
+    getListingFeatureLabels({
+      price: 900,
+      previousPrice: 1000,
+      isFurnished: true,
+      hasTerrace: true,
+      hasAirConditioning: true,
+      hasGarage: true,
+      hasStorage: false,
+    }),
+    ['Amueblado', 'Terraza', 'Aire acondicionado', 'Garaje', 'Precio rebajado']
+  );
+  assert.deepEqual(
+    getListingFeatureLabels({
+      price: 1000,
+      previousPrice: 950,
+      isFurnished: false,
+    }),
+    []
+  );
+});
+

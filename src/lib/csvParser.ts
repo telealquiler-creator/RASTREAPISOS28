@@ -533,6 +533,7 @@ function detectPortal(rawInmueble: string): string | undefined {
   if (upper.includes('PISOS.COM')) found.push('Pisos.com');
   if (upper.includes('MILANUNCIOS')) found.push('Milanuncios');
   if (upper.includes('YAENCONTRE')) found.push('Yaencontre');
+  if (upper.includes('WALLAPOP')) found.push('Wallapop');
   return found.length > 0 ? found.join(' · ') : undefined;
 }
 

@@ -8,8 +8,13 @@ import {
   spanishDateToIso,
 } from '../lib/dateFilter';
 import {
+  AREA_RANGE_FILTER_OPTIONS,
+  BATHROOM_FILTER_OPTIONS,
+  ELEVATOR_FILTER_OPTIONS,
+  FEATURE_FILTER_OPTIONS,
   OPERATION_TYPE_FILTER_OPTIONS,
   PROPERTY_TYPE_FILTER_OPTIONS,
+  ROOM_FILTER_OPTIONS,
   SALE_PRICE_OPTIONS,
   isResidentialPropertySubType,
   togglePropertyTypeSelection,
@@ -40,6 +45,11 @@ export interface FilterFacetCounts {
   photoWith?: number;
   photoWithout?: number;
   portals?: Record<string, number>;
+  rooms?: Record<string, number>;
+  bathrooms?: Record<string, number>;
+  elevator?: Record<string, number>;
+  areaRanges?: Record<string, number>;
+  features?: Record<string, number>;
 }
 
 interface FilterSidebarProps {
@@ -57,6 +67,10 @@ interface FilterSidebarProps {
   neighborhoods: string[];
   portals?: string[];
   showPortalFilter?: boolean;
+  roomOptions?: string[];
+  bathroomOptions?: string[];
+  areaRangeOptions?: string[];
+  featureOptions?: string[];
   availableDates: string[];
   favoritesCount: number;
   repeatedOwnersCount?: number;
@@ -357,6 +371,10 @@ export function FilterSidebar({
   neighborhoods,
   portals = [],
   showPortalFilter = false,
+  roomOptions,
+  bathroomOptions,
+  areaRangeOptions,
+  featureOptions,
   favoritesCount,
   repeatedOwnersCount = 0,
   facetCounts,
@@ -428,7 +446,12 @@ export function FilterSidebar({
       draftFilters.onlyOwnerReplies ||
       draftFilters.ownerRepeatFilter !== 'all' ||
       (draftFilters.photoFilter && draftFilters.photoFilter !== 'all') ||
-      (showPortalFilter && (draftFilters.portals?.length ?? 0) > 0)
+      (showPortalFilter && (draftFilters.portals?.length ?? 0) > 0) ||
+      (draftFilters.rooms?.length ?? 0) > 0 ||
+      (draftFilters.bathrooms?.length ?? 0) > 0 ||
+      (draftFilters.elevator?.length ?? 0) > 0 ||
+      (draftFilters.areaRanges?.length ?? 0) > 0 ||
+      (draftFilters.features?.length ?? 0) > 0
   );
 
   return (
@@ -441,18 +464,20 @@ export function FilterSidebar({
       }`}
     >
       {!isMobileDrawer && (
-        <div className="mb-4 flex items-center justify-between gap-2 border-b border-[#e6ecf2] pb-3">
-          <span className="font-display text-base font-extrabold text-[#0f2342]">
-            Filtros
-          </span>
-          <button
-            type="button"
-            onClick={onHide}
-            aria-label="Cerrar filtros"
-            className="rounded-lg p-1.5 text-[#5c6f84] transition-colors hover:bg-[#f4f6f9] hover:text-[#0f2342]"
-          >
-            <X className="h-5 w-5" />
-          </button>
+        <div className="mb-4 border-b border-[#e6ecf2] pb-3">
+          <div className="relative flex items-center justify-center">
+            <span className="font-display text-base font-extrabold text-[#0f2342]">
+              Filtros
+            </span>
+            <button
+              type="button"
+              onClick={onHide}
+              aria-label="Cerrar filtros"
+              className="absolute right-0 rounded-lg p-1.5 text-[#5c6f84] transition-colors hover:bg-[#f4f6f9] hover:text-[#0f2342]"
+            >
+              <X className="h-5 w-5" />
+            </button>
+          </div>
         </div>
       )}
       <div className="space-y-4">
@@ -587,7 +612,12 @@ export function FilterSidebar({
             label="Portales"
             dataTour="filter-portals"
             tourForceOpen={activeTourFilterId === 'filter-portals'}
-            options={portals}
+            options={[...portals].sort((a, b) => {
+              const countDiff =
+                (facetCounts?.portals?.[b] ?? 0) -
+                (facetCounts?.portals?.[a] ?? 0);
+              return countDiff !== 0 ? countDiff : a.localeCompare(b, 'es');
+            })}
             selected={draftFilters.portals || []}
             optionCounts={facetCounts?.portals}
             onChange={(nextPortals) =>
@@ -642,6 +672,102 @@ export function FilterSidebar({
             </div>
           </AccordionRow>
         </div>
+
+        {/* Nº de habitaciones — multicheck */}
+        <MultiSelectFilter
+          label="Nº de habitaciones"
+          dataTour="filter-rooms"
+          tourForceOpen={activeTourFilterId === 'filter-rooms'}
+          options={
+            roomOptions && roomOptions.length > 0
+              ? roomOptions
+              : [...ROOM_FILTER_OPTIONS]
+          }
+          selected={draftFilters.rooms || []}
+          optionCounts={facetCounts?.rooms}
+          onChange={(nextRooms) =>
+            onChange({
+              ...draftFilters,
+              rooms: nextRooms,
+            })
+          }
+        />
+
+        {/* Nº de baños — multicheck */}
+        <MultiSelectFilter
+          label="Nº de baños"
+          dataTour="filter-bathrooms"
+          tourForceOpen={activeTourFilterId === 'filter-bathrooms'}
+          options={
+            bathroomOptions && bathroomOptions.length > 0
+              ? bathroomOptions
+              : [...BATHROOM_FILTER_OPTIONS]
+          }
+          selected={draftFilters.bathrooms || []}
+          optionCounts={facetCounts?.bathrooms}
+          onChange={(nextBathrooms) =>
+            onChange({
+              ...draftFilters,
+              bathrooms: nextBathrooms,
+            })
+          }
+        />
+
+        {/* Ascensor — multicheck */}
+        <MultiSelectFilter
+          label="Ascensor"
+          dataTour="filter-elevator"
+          tourForceOpen={activeTourFilterId === 'filter-elevator'}
+          options={[...ELEVATOR_FILTER_OPTIONS]}
+          selected={draftFilters.elevator || []}
+          optionCounts={facetCounts?.elevator}
+          onChange={(nextElevator) =>
+            onChange({
+              ...draftFilters,
+              elevator: nextElevator,
+            })
+          }
+        />
+
+        {/* Superficie (m²) — multicheck */}
+        <MultiSelectFilter
+          label="Superficie (m²)"
+          dataTour="filter-area"
+          tourForceOpen={activeTourFilterId === 'filter-area'}
+          options={
+            areaRangeOptions && areaRangeOptions.length > 0
+              ? areaRangeOptions
+              : [...AREA_RANGE_FILTER_OPTIONS]
+          }
+          selected={draftFilters.areaRanges || []}
+          optionCounts={facetCounts?.areaRanges}
+          onChange={(nextAreas) =>
+            onChange({
+              ...draftFilters,
+              areaRanges: nextAreas,
+            })
+          }
+        />
+
+        {/* Características y extras — multicheck */}
+        <MultiSelectFilter
+          label="Características y extras"
+          dataTour="filter-features"
+          tourForceOpen={activeTourFilterId === 'filter-features'}
+          options={
+            featureOptions && featureOptions.length > 0
+              ? featureOptions
+              : [...FEATURE_FILTER_OPTIONS]
+          }
+          selected={draftFilters.features || []}
+          optionCounts={facetCounts?.features}
+          onChange={(nextFeatures) =>
+            onChange({
+              ...draftFilters,
+              features: nextFeatures,
+            })
+          }
+        />
 
         {/* Fecha de publicación: Fecha desde y Fecha hasta */}
         <div data-tour="filter-date">

@@ -41,7 +41,7 @@ const STATUS_BADGES: Record<
   { label: string; className: string }
 > = {
   activo: {
-    label: 'Activo en listado unificado',
+    label: 'Activo',
     className: 'border-emerald-200 bg-emerald-50 text-emerald-800',
   },
   pausado: {
@@ -145,8 +145,8 @@ export function OwnerPropertiesView({
     onSaveOwnerProperty(record);
     setFeedback(
       editingRecord
-        ? `Propiedad ${record.rastreaReference} actualizada en la base de datos unificada.`
-        : `¡Propiedad ${record.rastreaReference} publicada! Ya aparece junto al resto del listado unificado.`
+        ? `Propiedad ${record.rastreaReference} actualizada.`
+        : `¡Propiedad ${record.rastreaReference} publicada! Ya está visible para los usuarios.`
     );
     resetForm();
   };
@@ -162,14 +162,13 @@ export function OwnerPropertiesView({
             className="inline-flex items-center gap-1.5 text-xs font-bold text-[#4f6278] transition-colors hover:text-[#06143d]"
           >
             <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>Volver al listado unificado</span>
+            <span>Volver al listado</span>
           </button>
           <h1 className="mt-1 font-display text-xl font-extrabold text-[#06143d] sm:text-2xl">
             CRM Propietario · Publicar piso
           </h1>
           <p className="mt-0.5 text-xs text-[#4f6278]">
-            Da de alta tu inmueble una sola vez: se integra directamente en el mismo
-            listado, mapa y filtros que los pisos importados.
+            Da de alta tu inmueble una sola vez y aparecerá visible en el listado, el mapa y los filtros.
           </p>
         </div>
 
@@ -195,7 +194,7 @@ export function OwnerPropertiesView({
         <div className="rounded-xl border border-[#dce3ec] bg-white p-3.5">
           <p className="flex items-center gap-1 text-[11px] font-bold text-[#4f6278]">
             <Database className="h-3.5 w-3.5 text-[#0f2342]" aria-hidden="true" />
-            <span>Total unificado</span>
+            <span>Total publicados</span>
           </p>
           <p className="mt-1 text-2xl font-extrabold text-[#06143d] tabular-nums">
             {unifiedActiveCount}
@@ -519,7 +518,7 @@ export function OwnerPropertiesView({
             >
               <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
               <span>
-                {editingRecord ? 'Guardar cambios' : 'Publicar en base de datos unificada'}
+                {editingRecord ? 'Guardar cambios' : 'Publicar anuncio'}
               </span>
             </button>
             <button
@@ -547,7 +546,7 @@ export function OwnerPropertiesView({
         {myProperties.length === 0 ? (
           <p className="mt-3 rounded-xl border border-dashed border-[#cbd5e1] bg-[#f8fafc] px-4 py-6 text-center text-xs text-[#4f6278]">
             Todavía no hay propiedades dadas de alta directamente. Completa el formulario
-            superior para publicarla en el listado unificado.
+            superior para publicarla.
           </p>
         ) : (
           <div className="mt-4 space-y-3">

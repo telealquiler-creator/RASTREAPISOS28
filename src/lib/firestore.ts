@@ -126,6 +126,11 @@ function sanitizeFilters(raw: FilterState | undefined): FilterState {
     ownerRepeatFilter,
     photoFilter,
     portals: sanitizeStringList(f.portals, 50),
+    rooms: sanitizeStringList(f.rooms, 20),
+    bathrooms: sanitizeStringList(f.bathrooms, 20),
+    elevator: sanitizeStringList(f.elevator, 10),
+    areaRanges: sanitizeStringList(f.areaRanges, 20),
+    features: sanitizeStringList(f.features, 30),
   };
 }
 

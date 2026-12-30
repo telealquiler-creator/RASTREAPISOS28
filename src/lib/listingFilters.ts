@@ -806,7 +806,23 @@ const KNOWN_PORTAL_HOSTS: ReadonlyArray<{ pattern: RegExp; label: string }> = [
   { pattern: /pisos\.com/i, label: 'Pisos.com' },
   { pattern: /milanuncios/i, label: 'Milanuncios' },
   { pattern: /yaencontre/i, label: 'Yaencontre' },
+  { pattern: /wallapop/i, label: 'Wallapop' },
 ];
+
+const IGNORED_PORTAL_TOKENS = new Set(['portal', 'es', 'www', 'm', 'mobile', 'app', 'web']);
+
+function extractCleanDomainBase(hostname: string): string {
+  const parts = hostname
+    .toLowerCase()
+    .split('.')
+    .filter(Boolean);
+  while (parts.length > 2 && IGNORED_PORTAL_TOKENS.has(parts[0])) {
+    parts.shift();
+  }
+  const base = parts[0] || '';
+  if (!base || IGNORED_PORTAL_TOKENS.has(base)) return '';
+  return base.charAt(0).toUpperCase() + base.slice(1);
+}
 
 export function getListingPortals(listing: {
   portal?: string;
@@ -817,7 +833,7 @@ export function getListingPortals(listing: {
   if (rawPortal) {
     for (const part of rawPortal.split(/\s*[·,;/|]+\s*/)) {
       const cleaned = part.trim();
-      if (!cleaned || /^portal$/i.test(cleaned)) continue;
+      if (!cleaned || IGNORED_PORTAL_TOKENS.has(cleaned.toLowerCase())) continue;
       const known = KNOWN_PORTAL_HOSTS.find((k) => k.pattern.test(cleaned));
       portals.add(known ? known.label : cleaned);
     }
@@ -830,8 +846,8 @@ export function getListingPortals(listing: {
       if (known) {
         portals.add(known.label);
       } else if (portals.size === 0 && host) {
-        const domainBase = host.split('.')[0] || host;
-        portals.add(domainBase.charAt(0).toUpperCase() + domainBase.slice(1));
+        const cleanBase = extractCleanDomainBase(host);
+        if (cleanBase) portals.add(cleanBase);
       }
     } catch {
       // ignore invalid URLs
@@ -839,3 +855,131 @@ export function getListingPortals(listing: {
   }
   return Array.from(portals);
 }
+
+export function getListingPortalDisplayLabel(listing: {
+  portal?: string;
+  listingUrl?: string;
+}): string {
+  const portals = getListingPortals(listing);
+  if (portals.length > 0) {
+    return portals.join(' · ').toUpperCase();
+  }
+  const safeUrl = normalizeSafeListingUrl(listing.listingUrl);
+  if (!safeUrl) return '';
+  try {
+    const host = new URL(safeUrl).hostname.replace(/^www\./i, '').toLowerCase();
+    const cleanBase = extractCleanDomainBase(host);
+    return cleanBase ? cleanBase.toUpperCase() : host.toUpperCase();
+  } catch {
+    return '';
+  }
+}
+
+export const ROOM_FILTER_OPTIONS = [
+  '1 habitación',
+  '2 habitaciones',
+  '3 habitaciones',
+  '4 habitaciones',
+  '5 o más',
+  'Sin especificar',
+] as const;
+
+export const BATHROOM_FILTER_OPTIONS = [
+  '1 baño',
+  '2 baños',
+  '3 baños',
+  '4 o más',
+  'Sin especificar',
+] as const;
+
+export const ELEVATOR_FILTER_OPTIONS = [
+  'Con ascensor',
+  'Sin ascensor',
+] as const;
+
+export const AREA_RANGE_FILTER_OPTIONS = [
+  'Hasta 40 m²',
+  '41 – 60 m²',
+  '61 – 80 m²',
+  '81 – 100 m²',
+  '101 – 150 m²',
+  'Más de 150 m²',
+  'Sin especificar',
+] as const;
+
+export const FEATURE_FILTER_OPTIONS = [
+  'Amueblado',
+  'Terraza',
+  'Balcón',
+  'Aire acondicionado',
+  'Garaje',
+  'Parking',
+  'Trastero',
+  'Piscina',
+  'Jardín',
+  'Precio rebajado',
+] as const;
+
+export function getListingRoomsLabel(rooms: number): string {
+  if (!Number.isFinite(rooms) || rooms <= 0) return 'Sin especificar';
+  if (rooms === 1) return '1 habitación';
+  if (rooms === 2) return '2 habitaciones';
+  if (rooms === 3) return '3 habitaciones';
+  if (rooms === 4) return '4 habitaciones';
+  return '5 o más';
+}
+
+export function getListingBathroomsLabel(bathrooms: number): string {
+  if (!Number.isFinite(bathrooms) || bathrooms <= 0) return 'Sin especificar';
+  if (bathrooms === 1) return '1 baño';
+  if (bathrooms === 2) return '2 baños';
+  if (bathrooms === 3) return '3 baños';
+  return '4 o más';
+}
+
+export function getListingElevatorLabel(hasElevator: boolean): string {
+  return hasElevator ? 'Con ascensor' : 'Sin ascensor';
+}
+
+export function getListingAreaRangeLabel(areaSqm: number): string {
+  if (!Number.isFinite(areaSqm) || areaSqm <= 0) return 'Sin especificar';
+  if (areaSqm <= 40) return 'Hasta 40 m²';
+  if (areaSqm <= 60) return '41 – 60 m²';
+  if (areaSqm <= 80) return '61 – 80 m²';
+  if (areaSqm <= 100) return '81 – 100 m²';
+  if (areaSqm <= 150) return '101 – 150 m²';
+  return 'Más de 150 m²';
+}
+
+export function getListingFeatureLabels(listing: {
+  price: number;
+  previousPrice?: number;
+  isFurnished: boolean;
+  hasTerrace?: boolean;
+  hasBalcony?: boolean;
+  hasAirConditioning?: boolean;
+  hasGarage?: boolean;
+  hasParking?: boolean;
+  hasStorage?: boolean;
+  hasPool?: boolean;
+  hasGarden?: boolean;
+}): string[] {
+  const out: string[] = [];
+  if (listing.isFurnished) out.push('Amueblado');
+  if (listing.hasTerrace) out.push('Terraza');
+  if (listing.hasBalcony) out.push('Balcón');
+  if (listing.hasAirConditioning) out.push('Aire acondicionado');
+  if (listing.hasGarage) out.push('Garaje');
+  if (listing.hasParking) out.push('Parking');
+  if (listing.hasStorage) out.push('Trastero');
+  if (listing.hasPool) out.push('Piscina');
+  if (listing.hasGarden) out.push('Jardín');
+  if (
+    typeof listing.previousPrice === 'number' &&
+    listing.previousPrice > listing.price
+  ) {
+    out.push('Precio rebajado');
+  }
+  return out;
+}
+

@@ -67,6 +67,11 @@ export const DEFAULT_FILTERS: FilterState = {
   ownerRepeatFilter: 'all',
   photoFilter: 'all',
   portals: [],
+  rooms: [],
+  bathrooms: [],
+  elevator: [],
+  areaRanges: [],
+  features: [],
 };
 
 function normalizeFilters(raw: unknown): FilterState {
@@ -125,6 +130,11 @@ function normalizeFilters(raw: unknown): FilterState {
         ? f.photoFilter
         : 'all',
     portals: toArray(f.portals, undefined),
+    rooms: toArray(f.rooms, undefined),
+    bathrooms: toArray(f.bathrooms, undefined),
+    elevator: toArray(f.elevator, undefined),
+    areaRanges: toArray(f.areaRanges, undefined),
+    features: toArray(f.features, undefined),
   };
 }
 

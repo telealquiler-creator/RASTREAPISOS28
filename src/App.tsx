@@ -98,10 +98,19 @@ import {
   matchesVerificationFilters,
 } from './lib/verifierObservations';
 import {
+  AREA_RANGE_FILTER_OPTIONS,
+  BATHROOM_FILTER_OPTIONS,
+  FEATURE_FILTER_OPTIONS,
+  ROOM_FILTER_OPTIONS,
   calculateCategoryPriceStats,
   formatRastreaReference,
+  getListingAreaRangeLabel,
+  getListingBathroomsLabel,
+  getListingElevatorLabel,
+  getListingFeatureLabels,
   getListingOperationLabel,
   getListingPortals,
+  getListingRoomsLabel,
   getListingSubTypeLabel,
   isResidentialPropertySubType,
   isSaleListing,
@@ -2596,13 +2605,51 @@ export default function App() {
   );
 
   const availablePortals = useMemo(() => {
-    const portalSet = new Set<string>();
+    const portalCounts = new Map<string, number>();
     for (const item of catalogListings) {
       for (const portal of getListingPortals(item)) {
-        portalSet.add(portal);
+        portalCounts.set(portal, (portalCounts.get(portal) ?? 0) + 1);
       }
     }
-    return Array.from(portalSet).sort((a, b) => a.localeCompare(b, 'es'));
+    return Array.from(portalCounts.entries())
+      .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], 'es'))
+      .map(([portal]) => portal);
+  }, [catalogListings]);
+
+  const {
+    availableRooms,
+    availableBathrooms,
+    availableAreaRanges,
+    availableFeatures,
+  } = useMemo(() => {
+    const roomSet = new Set<string>();
+    const bathroomSet = new Set<string>();
+    const areaSet = new Set<string>();
+    const featureCounts = new Map<string, number>();
+    for (const item of catalogListings) {
+      roomSet.add(getListingRoomsLabel(item.rooms));
+      bathroomSet.add(getListingBathroomsLabel(item.bathrooms));
+      areaSet.add(getListingAreaRangeLabel(item.areaSqm));
+      for (const feat of getListingFeatureLabels(item)) {
+        featureCounts.set(feat, (featureCounts.get(feat) ?? 0) + 1);
+      }
+    }
+    return {
+      availableRooms: ROOM_FILTER_OPTIONS.filter((opt) => roomSet.has(opt)),
+      availableBathrooms: BATHROOM_FILTER_OPTIONS.filter((opt) =>
+        bathroomSet.has(opt)
+      ),
+      availableAreaRanges: AREA_RANGE_FILTER_OPTIONS.filter((opt) =>
+        areaSet.has(opt)
+      ),
+      availableFeatures: FEATURE_FILTER_OPTIONS.filter((opt) =>
+        featureCounts.has(opt)
+      ).sort(
+        (a, b) =>
+          (featureCounts.get(b) ?? 0) - (featureCounts.get(a) ?? 0) ||
+          a.localeCompare(b, 'es')
+      ),
+    };
   }, [catalogListings]);
 
   const lists = accountData || EMPTY_LISTS;
@@ -2644,6 +2691,11 @@ export default function App() {
         ignoreOnlyOwnerReplies?: boolean;
         ignorePhotoFilter?: boolean;
         ignorePortals?: boolean;
+        ignoreRooms?: boolean;
+        ignoreBathrooms?: boolean;
+        ignoreElevator?: boolean;
+        ignoreAreaRanges?: boolean;
+        ignoreFeatures?: boolean;
       }
     ): boolean => {
       const hasPhoneLookup = filters.phoneQuery.replace(/\D/g, '').length > 0;
@@ -2780,6 +2832,53 @@ export default function App() {
       ) {
         const itemPortals = getListingPortals(item);
         if (!itemPortals.some((portal) => filters.portals!.includes(portal))) {
+          return false;
+        }
+      }
+
+      if (
+        !options?.ignoreRooms &&
+        filters.rooms &&
+        filters.rooms.length > 0 &&
+        !filters.rooms.includes(getListingRoomsLabel(item.rooms))
+      ) {
+        return false;
+      }
+
+      if (
+        !options?.ignoreBathrooms &&
+        filters.bathrooms &&
+        filters.bathrooms.length > 0 &&
+        !filters.bathrooms.includes(getListingBathroomsLabel(item.bathrooms))
+      ) {
+        return false;
+      }
+
+      if (
+        !options?.ignoreElevator &&
+        filters.elevator &&
+        filters.elevator.length > 0 &&
+        !filters.elevator.includes(getListingElevatorLabel(item.hasElevator))
+      ) {
+        return false;
+      }
+
+      if (
+        !options?.ignoreAreaRanges &&
+        filters.areaRanges &&
+        filters.areaRanges.length > 0 &&
+        !filters.areaRanges.includes(getListingAreaRangeLabel(item.areaSqm))
+      ) {
+        return false;
+      }
+
+      if (
+        !options?.ignoreFeatures &&
+        filters.features &&
+        filters.features.length > 0
+      ) {
+        const itemFeatures = getListingFeatureLabels(item);
+        if (!filters.features.every((feat) => itemFeatures.includes(feat))) {
           return false;
         }
       }
@@ -3023,6 +3122,54 @@ export default function App() {
       }
     }
 
+    const roomsBase = catalogListings.filter((item) =>
+      matchesFilterItem(item, draftFilters, {
+        ...draftSelectionOpts,
+        ignoreRooms: true,
+      })
+    );
+    const bathroomsBase = catalogListings.filter((item) =>
+      matchesFilterItem(item, draftFilters, {
+        ...draftSelectionOpts,
+        ignoreBathrooms: true,
+      })
+    );
+    const elevatorBase = catalogListings.filter((item) =>
+      matchesFilterItem(item, draftFilters, {
+        ...draftSelectionOpts,
+        ignoreElevator: true,
+      })
+    );
+    const areaBase = catalogListings.filter((item) =>
+      matchesFilterItem(item, draftFilters, {
+        ...draftSelectionOpts,
+        ignoreAreaRanges: true,
+      })
+    );
+    const featuresBase = catalogListings.filter((item) =>
+      matchesFilterItem(item, draftFilters, {
+        ...draftSelectionOpts,
+        ignoreFeatures: true,
+      })
+    );
+    const featureCounts: Record<string, number> = {};
+    {
+      const buckets = new Map<string, PropertyListing[]>();
+      for (const item of featuresBase) {
+        for (const feat of getListingFeatureLabels(item)) {
+          const arr = buckets.get(feat);
+          if (arr) {
+            arr.push(item);
+          } else {
+            buckets.set(feat, [item]);
+          }
+        }
+      }
+      for (const [feat, group] of buckets.entries()) {
+        featureCounts[feat] = countItems(group);
+      }
+    }
+
     return {
       total: countItems(exactMatches),
       operations: countByKey(operationsBase, (item) =>
@@ -3060,6 +3207,17 @@ export default function App() {
       photoWith: countItems(photoWithItems),
       photoWithout: countItems(photoWithoutItems),
       portals: portalCounts,
+      rooms: countByKey(roomsBase, (item) => getListingRoomsLabel(item.rooms)),
+      bathrooms: countByKey(bathroomsBase, (item) =>
+        getListingBathroomsLabel(item.bathrooms)
+      ),
+      elevator: countByKey(elevatorBase, (item) =>
+        getListingElevatorLabel(item.hasElevator)
+      ),
+      areaRanges: countByKey(areaBase, (item) =>
+        getListingAreaRangeLabel(item.areaSqm)
+      ),
+      features: featureCounts,
     };
   }, [
     catalogListings,
@@ -5478,6 +5636,10 @@ export default function App() {
                   neighborhoods={neighborhoods}
                   portals={availablePortals}
                   showPortalFilter={canViewPremiumFeatures}
+                  roomOptions={availableRooms}
+                  bathroomOptions={availableBathrooms}
+                  areaRangeOptions={availableAreaRanges}
+                  featureOptions={availableFeatures}
                   availableDates={availableDates}
                   favoritesCount={lists.favorites.length}
                   repeatedOwnersCount={repeatedOwnersCount}
@@ -5505,22 +5667,15 @@ export default function App() {
                   className="h-full w-full max-w-[340px] overflow-y-auto bg-[#f4f6f9] p-3.5 shadow-xl"
                   onClick={(e) => e.stopPropagation()}
                 >
-                  <div className="mb-3 flex items-center justify-between gap-2">
-                    <div className="flex items-center gap-2">
-                      <span className="font-display text-base font-extrabold text-[#0f2342]">
-                        Filtros
-                      </span>
-                      <SectionHelpButton
-                        tourId="filtros"
-                        onClick={() => openTourFor('filtros', false)}
-                        compact
-                      />
-                    </div>
+                  <div className="relative mb-3 flex items-center justify-center">
+                    <span className="font-display text-base font-extrabold text-[#0f2342]">
+                      Filtros
+                    </span>
                     <button
                       type="button"
                       onClick={() => setMobileFiltersOpen(false)}
                       aria-label="Cerrar filtros"
-                      className="rounded-lg p-1.5 text-[#5c6f84] hover:bg-white"
+                      className="absolute right-0 rounded-lg p-1.5 text-[#5c6f84] hover:bg-white"
                     >
                       <X className="h-5 w-5" />
                     </button>
@@ -5540,6 +5695,10 @@ export default function App() {
                     neighborhoods={neighborhoods}
                     portals={availablePortals}
                     showPortalFilter={canViewPremiumFeatures}
+                    roomOptions={availableRooms}
+                    bathroomOptions={availableBathrooms}
+                    areaRangeOptions={availableAreaRanges}
+                    featureOptions={availableFeatures}
                     availableDates={availableDates}
                     favoritesCount={lists.favorites.length}
                     repeatedOwnersCount={repeatedOwnersCount}
@@ -6347,6 +6506,10 @@ export default function App() {
           }
           requiresUpgrade={
             isFreemiumRestricted &&
+            !unlockedListingIds.includes(mapModalListing.id)
+          }
+          hidePortalInfo={
+            !canViewPremiumFeatures &&
             !unlockedListingIds.includes(mapModalListing.id)
           }
           showBuyButton={!accountData || isAdmin || isFreemiumRestricted}

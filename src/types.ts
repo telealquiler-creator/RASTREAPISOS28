@@ -108,6 +108,11 @@ export interface FilterState {
   ownerRepeatFilter: OwnerRepeatFilter;
   photoFilter?: PhotoFilter;
   portals?: string[];
+  rooms?: string[];
+  bathrooms?: string[];
+  elevator?: string[];
+  areaRanges?: string[];
+  features?: string[];
 }
 
 export interface SupportMessage {
@@ -179,7 +184,7 @@ export const USER_ROLE_HIERARCHY: ReadonlyArray<{
   {
     role: 'propietario',
     label: 'Propietario',
-    description: 'Da de alta y gestiona sus propias propiedades directamente en el listado unificado',
+    description: 'Da de alta y gestiona sus propias propiedades',
   },
   {
     role: 'cliente',
